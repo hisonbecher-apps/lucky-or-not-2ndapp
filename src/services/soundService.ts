@@ -1,15 +1,15 @@
-const CLICK_SOUND_URL = 'sounds/click.wav';
-const WHEEL_SPIN_SOUND_URL = 'sounds/wheel_spin.wav';
-const BOTTLE_SPIN_SOUND_URL = 'sounds/bottle_spin.wav';
-const BOTTLE_RESULT_SOUND_URL = 'sounds/bottle_result.wav';
-const COIN_FLIP_SOUND_URL = 'sounds/coin_flip.wav';
-const COOKIE_BREAK_SOUND_URL = 'sounds/cookie_break.wav';
-const MUSIC_SOUND_URL = 'sounds/bgm.wav';
-const RPS_ROUND_SOUND_URL = 'sounds/rps_round.wav';
+const CLICK_SOUND_URL = 'sounds/click.mp3';
+const WHEEL_SPIN_SOUND_URL = 'sounds/wheel_spin.mp3';
+const BOTTLE_SPIN_SOUND_URL = 'sounds/bottle_spin.mp3';
+const BOTTLE_RESULT_SOUND_URL = 'sounds/bottle_result.mp3';
+const COIN_FLIP_SOUND_URL = 'sounds/coin_flip.mp3';
+const COOKIE_BREAK_SOUND_URL = 'sounds/cookie_break.mp3';
+const MUSIC_SOUND_URL = 'sounds/bgm.mp3';
+const RPS_ROUND_SOUND_URL = 'sounds/rps_round.mp3';
 
-const WIN_SOUND_URL = 'sounds/win.wav';
-const LOSE_SOUND_URL = 'sounds/lose.wav';
-const JACKPOT_SOUND_URL = 'sounds/jackpot.wav';
+const WIN_SOUND_URL = 'sounds/win.mp3';
+const LOSE_SOUND_URL = 'sounds/lose.mp3';
+const JACKPOT_SOUND_URL = 'sounds/jackpot.mp3';
 
 class SoundService {
   private clickAudio: HTMLAudioElement | null = null;
@@ -26,8 +26,8 @@ class SoundService {
 
   private soundEnabled: boolean = true;
   private musicEnabled: boolean = true;
-  private soundVolume: number = 0.5;
-  private musicVolume: number = 0.25;
+  private soundVolume: number = 0.33;
+  private musicVolume: number = 0.33;
 
   constructor() {
     if (typeof window !== 'undefined') {
@@ -46,7 +46,7 @@ class SoundService {
       this.loseAudio = new Audio(LOSE_SOUND_URL);
       this.jackpotAudio = new Audio(JACKPOT_SOUND_URL);
       this.rpsRoundAudio = new Audio(RPS_ROUND_SOUND_URL);
-      this.rpsRoundAudio.loop = true;
+      this.rpsRoundAudio.loop = false;
     }
   }
 

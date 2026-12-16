@@ -17,7 +17,7 @@ interface BrideBouquetGameProps {
 
 const BrideBouquetGame: React.FC<BrideBouquetGameProps> = ({ onUseCredit, onShowAd, onPlayAgainChallenge }) => {
   const { user, playClick, playWin, playLose, recordGameResult, stopAllGameSounds } = useAppContext();
-  const { socket, onlineCount, brideBouquetInvite, setBrideBouquetInvite } = useSocket();
+  const { socket, onlineCount, brideBouquetInvite, setBrideBouquetInvite, pendingMatchEvent, clearPendingMatchEvent } = useSocket();
   const [gameState, setGameState] = useState<'setup' | 'idle' | 'tossing' | 'result' | 'matchmaking'>('setup');
   const [result, setResult] = useState<'caught' | 'missed' | null>(null);
   const [gameId, setGameId] = useState<string | null>(null);
@@ -26,6 +26,7 @@ const BrideBouquetGame: React.FC<BrideBouquetGameProps> = ({ onUseCredit, onShow
   const [winnerName, setWinnerName] = useState<string | null>(null);
 
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const hasResolvedRef = useRef(false);
 
   useEffect(() => {
     return () => {
@@ -36,12 +37,19 @@ const BrideBouquetGame: React.FC<BrideBouquetGameProps> = ({ onUseCredit, onShow
   useEffect(() => {
     if (!socket) return;
 
-    socket.on('bride_bouquet_started', (data: { gameId: string; players: { socketId: string; name: string }[]; isHost: boolean }) => {
+    const handleStarted = (data: { gameId: string; players: { socketId: string; name: string }[]; isHost: boolean }) => {
       setGameId(data.gameId);
       setMultiplayerPlayers(data.players);
       setIsHost(data.isHost || false);
       setGameState('idle');
-    });
+      clearPendingMatchEvent();
+    };
+
+    if (pendingMatchEvent?.event === 'bride_bouquet_started' || pendingMatchEvent?.event === 'match_found') {
+      handleStarted(pendingMatchEvent.data);
+    }
+
+    socket.on('bride_bouquet_started', handleStarted);
 
     socket.on('bride_bouquet_result', (data: { catcherName: string; catcherSocketId: string }) => {
       setWinnerName(data.catcherName);
@@ -103,14 +111,19 @@ const BrideBouquetGame: React.FC<BrideBouquetGameProps> = ({ onUseCredit, onShow
       return;
     }
 
+    hasResolvedRef.current = false;
     setGameState('tossing');
     setResult(null);
     
     if (timeoutRef.current) clearTimeout(timeoutRef.current);
-    timeoutRef.current = setTimeout(handleVideoEnd, 7980);
+    timeoutRef.current = setTimeout(handleVideoEnd, 8200);
   };
 
   const handleVideoEnd = () => {
+    if (hasResolvedRef.current) return;
+    hasResolvedRef.current = true;
+    if (timeoutRef.current) clearTimeout(timeoutRef.current);
+
     if (gameId) {
       if (isHost && socket) {
         socket.emit('bride_bouquet_toss', { gameId });
@@ -139,6 +152,7 @@ const BrideBouquetGame: React.FC<BrideBouquetGameProps> = ({ onUseCredit, onShow
 
   const resetGame = () => {
     stopAllGameSounds();
+    hasResolvedRef.current = false;
     if (gameId && onPlayAgainChallenge) {
       onPlayAgainChallenge();
       return;
@@ -154,9 +168,13 @@ const BrideBouquetGame: React.FC<BrideBouquetGameProps> = ({ onUseCredit, onShow
   if (gameState === 'setup') {
     return (
       <div className="w-full h-full flex flex-col items-center justify-center px-6">
-        <div className="text-8xl mb-8 animate-bounce">💐</div>
-        
-
+        <motion.div
+          animate={{ y: [0, -8, 0], rotate: [-2, 2, -2] }}
+          transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut' }}
+          className="w-36 h-36 rounded-[2.2rem] overflow-hidden shadow-2xl border-4 border-rose-100 mb-8 bg-rose-50"
+        >
+          <img src="/images/caught_bouquet.webp" alt="Bride Bouquet" className="w-full h-full object-cover" />
+        </motion.div>
 
           <button
             onClick={tossBouquet}
@@ -228,7 +246,13 @@ const BrideBouquetGame: React.FC<BrideBouquetGameProps> = ({ onUseCredit, onShow
               exit={{ opacity: 0, scale: 1.1 }}
               className="text-center"
             >
-              <div className="text-8xl mb-8 animate-bounce">💐</div>
+              <motion.div
+                animate={{ y: [0, -8, 0], rotate: [-2, 2, -2] }}
+                transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut' }}
+                className="w-32 h-32 mx-auto rounded-[2rem] overflow-hidden shadow-2xl border-4 border-rose-100 mb-6 bg-rose-50"
+              >
+                <img src="/images/caught_bouquet.webp" alt="Bride Bouquet" className="w-full h-full object-cover" />
+              </motion.div>
               <h2 className="text-2xl font-black text-slate-800 uppercase tracking-widest mb-4">
                 Bride Bouquet Toss
               </h2>
@@ -282,11 +306,31 @@ const BrideBouquetGame: React.FC<BrideBouquetGameProps> = ({ onUseCredit, onShow
               <video
                 autoPlay
                 playsInline
+                onEnded={() => {
+                  if (!gameId) handleVideoEnd();
+                }}
+                onError={() => {
+                  if (!gameId) handleVideoEnd();
+                }}
                 className="w-full h-auto object-cover"
               >
                 <source src="/videos/bride_toss.mp4" type="video/mp4" />
               </video>
               </motion.div>
+              {!gameId && (
+                <motion.button
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  transition={{ delay: 2 }}
+                  onClick={() => {
+                    playClick();
+                    handleVideoEnd();
+                  }}
+                  className="mt-5 px-5 py-2 rounded-full bg-white/80 border border-rose-100 text-rose-500 text-xs font-black uppercase tracking-widest shadow-sm hover:bg-rose-50 active:scale-95 transition-all"
+                >
+                  Skip to Result
+                </motion.button>
+              )}
             </motion.div>
           ) : (
             <motion.div
@@ -303,10 +347,10 @@ const BrideBouquetGame: React.FC<BrideBouquetGameProps> = ({ onUseCredit, onShow
                 />
               </div>
               <h3 className={`text-3xl font-black uppercase tracking-tighter mb-2 ${result === 'caught' ? 'text-red-600' : 'text-slate-400'}`}>
-                {result === 'caught' ? 'You caught it!' : 'Not this time!'}
+                {result === 'caught' ? 'You caught it!' : (gameId && winnerName ? `${winnerName} caught it!` : 'Not this time!')}
               </h3>
               <p className="text-slate-500 font-medium mb-12">
-                {result === 'caught' ? 'Get ready for the big day!' : 'Try again!'}
+                {result === 'caught' ? 'Get ready for the big day!' : (gameId && winnerName ? `${winnerName} is next to get married!` : 'Try again!')}
               </p>
               <button
                 onClick={resetGame}

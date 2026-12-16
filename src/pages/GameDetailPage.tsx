@@ -17,6 +17,8 @@ import WheelOfFortuneGame from '../components/WheelOfFortuneGame';
 import DaisyLoveGame from '../components/DaisyLoveGame';
 import BrideBouquetGame from '../components/BrideBouquetGame';
 import DetailedClover from '../components/DetailedClover';
+import FateLightGame from '../components/FateLightGame';
+import Magic8BallGame from '../components/Magic8BallGame';
 import BannerAd from '../components/BannerAd';
 import GlobalHeader from '../components/GlobalHeader';
 
@@ -30,7 +32,7 @@ interface GameDetailPageProps {
 
 const GameDetailPage: React.FC<GameDetailPageProps> = ({ gameId, onBack, onShowAd, onOpenShop, onOpenProfile }) => {
   const { credits, useCredit, addCredits, user, stopAllGameSounds } = useAppContext();
-  const { isWaitingForOpponent, setWaitingForOpponent } = useSocket();
+  const { isWaitingForOpponent, setWaitingForOpponent, waitingOpponentName, setWaitingOpponentName } = useSocket();
   const scrollRef = useDragToScroll();
   const game = GAMES.find(g => g.id === gameId)!;
   
@@ -50,6 +52,7 @@ const GameDetailPage: React.FC<GameDetailPageProps> = ({ gameId, onBack, onShowA
   const handleBack = (wasChallenge?: boolean) => {
     if (isWaitingForOpponent) {
       setWaitingForOpponent(false);
+      setWaitingOpponentName(null);
     }
     onBack(wasChallenge);
   };
@@ -95,24 +98,44 @@ const GameDetailPage: React.FC<GameDetailPageProps> = ({ gameId, onBack, onShowA
   const isWheelOfFortune = gameId === 'wheel-of-fortune';
   const isDaisyLove = gameId === 'daisy-love';
   const isBrideBouquet = gameId === 'bride-bouquet';
+  const isFateLight = gameId === 'fate-light';
+  const isMagic8Ball = gameId === 'magic-8-ball';
 
   return (
-    <div className="h-full w-full flex flex-col bg-white relative">
+    <div 
+      className={`h-full w-full flex flex-col relative ${isFateLight ? 'bg-slate-900' : 'bg-white'}`}
+    >
+      {/* Background Banner for FateLight (Behind header) */}
+      {isFateLight && (
+        <div className="absolute top-0 left-0 w-full z-0 pointer-events-none mt-[40px] flex justify-center">
+          <img 
+            src="/fatelightheader.webp" 
+            alt="Fate Light Banner" 
+            className="w-[80%] max-w-[400px] h-auto object-contain opacity-90" 
+          />
+        </div>
+      )}
+      
       <GlobalHeader 
         showBack={true}
         onBack={handleBack}
         onOpenShop={onOpenShop}
         onOpenProfile={onOpenProfile}
+        bgColor={isFateLight ? 'bg-transparent' : undefined}
+        isTransparent={isFateLight || (!isFateLight && false)}
       />
 
       {/* Content */}
       <div 
         ref={scrollRef}
-        className="flex-1 flex flex-col items-center px-8 text-center pt-2 pb-20 overflow-y-auto no-scrollbar select-none"
+        className={`flex-1 flex flex-col items-center ${isFateLight ? 'px-2 pt-0' : 'px-8 pt-2'} text-center pb-20 overflow-y-auto no-scrollbar select-none`}
       >
-        <div className="mb-4 shrink-0">
-          <h1 className="text-xl font-black text-slate-900 uppercase tracking-tight">{game.title}</h1>
-        </div>
+        {!isFateLight && (
+          <div className="mb-4 shrink-0 bg-white/80 rounded-full px-4 py-1 backdrop-blur-sm">
+            <h1 className="text-xl font-black text-slate-900 uppercase tracking-tight">{game.title}</h1>
+          </div>
+        )}
+
 
         <div className="flex-1 w-full flex justify-center items-center relative">
           {isSpinBottle ? (
@@ -170,6 +193,16 @@ const GameDetailPage: React.FC<GameDetailPageProps> = ({ gameId, onBack, onShowA
               onUseCredit={useCredit} 
               onShowAd={onShowAd} 
               onPlayAgainChallenge={handleBackChallenge}
+            />
+          ) : isFateLight ? (
+            <FateLightGame 
+              onUseCredit={useCredit}
+              onShowAd={onShowAd}
+            />
+          ) : isMagic8Ball ? (
+            <Magic8BallGame
+              onUseCredit={useCredit}
+              onShowAd={onShowAd}
             />
           ) : (
             <AnimatePresence mode="wait">
@@ -287,7 +320,7 @@ const GameDetailPage: React.FC<GameDetailPageProps> = ({ gameId, onBack, onShowA
           )}
         </div>
 
-        {!isSpinBottle && !isLuckyImage && !isFortuneCookie && !isShortStraw && !isRPS && !isGiftBox && !isCoinFlip && !isWheelOfFortune && !isDaisyLove && !isBrideBouquet && (
+        {!isSpinBottle && !isLuckyImage && !isFortuneCookie && !isShortStraw && !isRPS && !isGiftBox && !isCoinFlip && !isWheelOfFortune && !isDaisyLove && !isBrideBouquet && !isFateLight && !isMagic8Ball && (
           <div className="w-full pb-12 pt-8">
             <button
               disabled={isPlaying || !!result}
@@ -304,6 +337,46 @@ const GameDetailPage: React.FC<GameDetailPageProps> = ({ gameId, onBack, onShowA
           </div>
         )}
       </div>
+
+      {/* Waiting for Challenged Opponent Overlay */}
+      <AnimatePresence>
+        {isWaitingForOpponent && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="absolute inset-0 z-40 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-6"
+          >
+            <motion.div
+              initial={{ scale: 0.92, y: 12 }}
+              animate={{ scale: 1, y: 0 }}
+              exit={{ scale: 0.92, y: 12 }}
+              className="w-full max-w-xs bg-white rounded-[2.2rem] p-6 shadow-2xl text-center border border-slate-100"
+            >
+              <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-indigo-50 text-indigo-500 flex items-center justify-center">
+                <Loader2 size={32} className="animate-spin" />
+              </div>
+              <h3 className="text-lg font-black text-slate-800 mb-1">
+                Challenge Sent!
+              </h3>
+              <p className="text-sm text-slate-500 font-medium mb-6">
+                Waiting for{' '}
+                <span className="font-black text-indigo-600">
+                  {waitingOpponentName || 'opponent'}
+                </span>{' '}
+                to accept...
+              </p>
+              <button
+                onClick={() => handleBack(true)}
+                className="w-full py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-600 font-bold text-sm transition-all flex items-center justify-center gap-2"
+              >
+                <X size={16} />
+                Cancel Challenge
+              </button>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Ad Popup removed - handled globally by AdModal */}
       

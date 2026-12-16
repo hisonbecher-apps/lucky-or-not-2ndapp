@@ -1,25 +1,27 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { useAppContext, SYSTEM_PLAYERS } from '../context/AppContext';
-import { Share2, Users, TrendingUp, Calendar, Globe, Edit3, Loader2, Sparkles, Plus, X, Trash2 } from 'lucide-react';
+import { useAppContext } from '../context/AppContext';
+import { Share2, Users, TrendingUp, Calendar, Globe, Edit3, Loader2, Sparkles, Plus, X, Trash2, Flame, Trophy, Gamepad2 } from 'lucide-react';
 import { useDragToScroll } from '../hooks/useDragToScroll';
 import { AVATARS, getAvatarUrl } from '../lib/avatarUtils';
 import { toPng } from 'html-to-image';
 import { Share } from '@capacitor/share';
 import { Filesystem, Directory } from '@capacitor/filesystem';
 import { Capacitor } from '@capacitor/core';
-import { DayLuckStatus } from '../components/SevenLeafClover';
-import WeeklyLuck from '../components/WeeklyLuck';
+import WeeklyLuck, { DayLuckStatus } from '../components/WeeklyLuck';
 import LuckScales from '../components/LuckScales';
 import { Sun, CloudRain } from 'lucide-react';
 import GlobalHeader from '../components/GlobalHeader';
+import ImageZoomModal from '../components/ImageZoomModal';
+import { getLocalDateKey } from '../utils/date';
+import { getDailyMottoImage } from '../utils/dailyMotto';
 
 interface UserPageProps {
   onBack: () => void;
 }
 
 const UserPage: React.FC<UserPageProps> = ({ onBack }) => {
-  const { user, friends, playClick, selectedAvatarIndex, setAvatarIndex, luckHistory, addFriend, removeFriend } = useAppContext();
+  const { user, friends, playClick, selectedAvatarIndex, setAvatarIndex, luckHistory, gameStats, loginStreak, gamesPlayed, addFriend, removeFriend, showToast, canClaimDailyReward, setDailyRewardModalOpen } = useAppContext();
   const scrollRef = useDragToScroll();
   const profileRef = React.useRef<HTMLDivElement>(null);
   const [isPickerOpen, setIsPickerOpen] = React.useState(false);
@@ -39,19 +41,19 @@ const UserPage: React.FC<UserPageProps> = ({ onBack }) => {
   };
 
   React.useEffect(() => {
-    const savedMotto = localStorage.getItem('lucky_or_not_daily_motto_image');
-    if (savedMotto) setDailyMottoImage(savedMotto);
+    const mottoImg = getDailyMottoImage();
+    if (mottoImg) setDailyMottoImage(mottoImg);
   }, []);
   // Helper to get stats for a range of dates
   const getStatsForRange = (daysCount: number) => {
     let wins = 0;
     let total = 0;
     const now = new Date();
-    
+
     for (let i = 0; i < daysCount; i++) {
       const date = new Date();
       date.setDate(now.getDate() - i);
-      const key = date.toISOString().split('T')[0];
+      const key = getLocalDateKey(date);
       const stats = luckHistory[key];
       if (stats) {
         wins += stats.wins;
@@ -67,7 +69,7 @@ const UserPage: React.FC<UserPageProps> = ({ onBack }) => {
     for (let i = 0; i < daysCount; i++) {
       const date = new Date();
       date.setDate(now.getDate() - i);
-      const key = date.toISOString().split('T')[0];
+      const key = getLocalDateKey(date);
       const stats = luckHistory[key];
       if (stats && stats.total > 0 && (stats.wins / stats.total) >= 0.5) {
         luckyDays++;
@@ -76,7 +78,7 @@ const UserPage: React.FC<UserPageProps> = ({ onBack }) => {
     return luckyDays;
   };
 
-  const todayKey = new Date().toISOString().split('T')[0];
+  const todayKey = getLocalDateKey();
   const todayStats = luckHistory[todayKey] || { wins: 0, total: 0 };
   const todayPercentage = todayStats.total > 0 ? Math.round((todayStats.wins / todayStats.total) * 100) : 0;
   const isTodayLucky = todayPercentage >= 50 && todayStats.total > 0;
@@ -94,7 +96,7 @@ const UserPage: React.FC<UserPageProps> = ({ onBack }) => {
     const now = new Date();
     const dayOfWeek = now.getDay();
     const diffToMonday = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
-    
+
     const startOfWeek = new Date(now);
     startOfWeek.setDate(now.getDate() - diffToMonday);
 
@@ -111,16 +113,16 @@ const UserPage: React.FC<UserPageProps> = ({ onBack }) => {
     const data: DayLuckStatus[] = [];
     const weekDates = getCurrentWeekDates();
     const now = new Date();
-    const todayStr = now.toISOString().split('T')[0];
-    
+    const todayStr = getLocalDateKey(now);
+
     for (const date of weekDates) {
-      const key = date.toISOString().split('T')[0];
+      const key = getLocalDateKey(date);
       if (key > todayStr) {
         data.push('future');
       } else {
         const stats = luckHistory[key];
         if (!stats || stats.total === 0) {
-          data.push('unlucky');
+          data.push('neutral');
         } else {
           const percentage = (stats.wins / stats.total) * 100;
           data.push(percentage >= 50 ? 'lucky' : 'unlucky');
@@ -137,7 +139,7 @@ const UserPage: React.FC<UserPageProps> = ({ onBack }) => {
 
   const weeklyCloverData = getWeeklyCloverData();
   const luckyDaysWeekly = weeklyCloverData.filter(status => status === 'lucky').length;
-  
+
   const luckyDaysMonthly = getLuckyDaysForRange(daysInMonth);
   const luckyDaysYearly = getLuckyDaysForRange(365);
 
@@ -145,44 +147,44 @@ const UserPage: React.FC<UserPageProps> = ({ onBack }) => {
   const monthlyScore = Math.round((luckyDaysMonthly / daysInMonth) * 100) || 0;
 
   const luckIndicators = [
-    { 
-      label: 'Daily', 
+    {
+      label: 'Daily',
       stats: todayStats.total > 0 ? `${todayStats.wins}/${todayStats.total}` : '0/0',
-      score: todayPercentage, 
+      score: todayPercentage,
       icon: dailyLuckImage ? (
         <img src={dailyLuckImage} alt="Luck Status" className="w-5 h-5 object-contain" />
       ) : (
         isTodayLucky ? <Sun size={16} /> : <CloudRain size={16} />
-      ), 
+      ),
       color: isTodayLucky ? 'text-emerald-500' : 'text-slate-400',
       isLucky: isTodayLucky
     },
-    { 
-      label: 'Weekly', 
+    {
+      label: 'Weekly',
       stats: `${luckyDaysWeekly}/7`,
-      score: Math.round((luckyDaysWeekly / 7) * 100) || 0, 
-      icon: <Calendar size={16} />, 
-      color: 'text-blue-500' 
+      score: Math.round((luckyDaysWeekly / 7) * 100) || 0,
+      icon: <Calendar size={16} />,
+      color: 'text-blue-500'
     },
-    { 
-      label: 'Monthly', 
+    {
+      label: 'Monthly',
       stats: `${luckyDaysMonthly}/${daysInMonth}`,
-      score: monthlyScore, 
-      icon: <TrendingUp size={16} />, 
-      color: 'text-purple-500' 
+      score: monthlyScore,
+      icon: <TrendingUp size={16} />,
+      color: 'text-purple-500'
     },
-    { 
-      label: 'Yearly', 
+    {
+      label: 'Yearly',
       stats: `${luckyDaysYearly}/365`,
-      score: Math.round((luckyDaysYearly / 365) * 100) || 0, 
-      icon: <Globe size={16} />, 
-      color: 'text-amber-500' 
+      score: Math.round((luckyDaysYearly / 365) * 100) || 0,
+      icon: <Globe size={16} />,
+      color: 'text-amber-500'
     },
   ];
 
   const handleShare = async () => {
     if (!profileRef.current || isSharing) return;
-    
+
     playClick();
     setIsSharing(true);
 
@@ -216,7 +218,7 @@ const UserPage: React.FC<UserPageProps> = ({ onBack }) => {
             text: `Check out my luck profile! %${luckIndicators[0].score} luck today!`,
             files: [savedFile.uri],
           });
-          
+
           return; // Success
         } catch (nativeErr) {
           console.error('Native profile share failed:', nativeErr);
@@ -242,7 +244,7 @@ const UserPage: React.FC<UserPageProps> = ({ onBack }) => {
           text: `Check out my luck profile! %${luckIndicators[0].score} luck today!`,
           url: window.location.href,
         };
-        
+
         if (navigator.share) {
           await navigator.share(shareData);
         } else {
@@ -251,12 +253,12 @@ const UserPage: React.FC<UserPageProps> = ({ onBack }) => {
           link.download = fileName;
           link.href = dataUrl;
           link.click();
-          alert('Profile image downloaded!');
+          showToast('Profile image downloaded!', 'success');
         }
       }
     } catch (err) {
       console.error('Error sharing profile image:', err);
-      alert('Failed to share profile. Please try again.');
+      showToast('Failed to share profile. Please try again.', 'error');
     } finally {
       setIsSharing(false);
     }
@@ -270,14 +272,14 @@ const UserPage: React.FC<UserPageProps> = ({ onBack }) => {
 
   return (
     <div className="h-full w-full flex flex-col bg-slate-50">
-      <GlobalHeader onBack={onBack} onOpenProfile={() => {}} />
+      <GlobalHeader onBack={onBack} onOpenProfile={() => { }} />
 
-      <div 
+      <div
         ref={scrollRef}
         className="flex-1 px-6 space-y-6 overflow-y-auto pb-8 select-none"
       >
         <div className="flex justify-end items-center pt-4">
-          <button 
+          <button
             onClick={handleShare}
             disabled={isSharing}
             className="flex items-center gap-2 px-4 py-2 bg-emerald-500 text-white rounded-xl shadow-lg shadow-emerald-500/10 active:scale-95 transition-all disabled:opacity-50 text-sm font-bold"
@@ -291,17 +293,17 @@ const UserPage: React.FC<UserPageProps> = ({ onBack }) => {
           {/* Profile Card */}
           <div className="relative overflow-hidden bg-white p-6 rounded-[2.5rem] shadow-sm border border-slate-100">
             <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-500/5 rounded-full -mr-16 -mt-16 blur-3xl" />
-            
+
             <div className="flex flex-col items-center text-center relative z-10">
               <div className="relative group">
                 <div className="w-24 h-24 bg-white rounded-[2rem] flex items-center justify-center overflow-hidden shadow-xl shadow-emerald-500/20 mb-4 border-4 border-white">
-                  <img 
-                    src={getAvatarUrl(selectedAvatarIndex)} 
-                    alt="Avatar" 
+                  <img
+                    src={getAvatarUrl(selectedAvatarIndex)}
+                    alt="Avatar"
                     className="w-full h-full object-cover"
                   />
                 </div>
-                <button 
+                <button
                   onClick={() => setIsPickerOpen(true)}
                   className="absolute bottom-2 right-0 p-2 bg-emerald-500 text-white rounded-xl shadow-lg hover:bg-emerald-600 transition-colors active:scale-90"
                 >
@@ -310,6 +312,65 @@ const UserPage: React.FC<UserPageProps> = ({ onBack }) => {
               </div>
               <h2 className="text-xl font-black text-slate-900">{user?.name}</h2>
             </div>
+
+            {/* Streak, Best Game & Games Played Strip */}
+            {(() => {
+              const GAME_LABELS: Record<string, string> = {
+                coin: 'Coin Flip',
+                rps: 'RPS',
+                wheel: 'Wheel',
+                daisy: 'Daisy Love',
+                straw: 'Short Straw',
+                bouquet: 'Bouquet',
+                luckyimage: 'Lucky Image',
+                'fate-light': 'Fate Light',
+                'magic-8-ball': '8-Ball',
+              };
+              let bestGameLabel = 'Play more';
+              let bestRate = -1;
+              (Object.entries(gameStats || {}) as [string, { wins: number; total: number }][]).forEach(([gid, st]) => {
+                if (st.total > 0) {
+                  const rate = Math.round((st.wins / st.total) * 100);
+                  if (rate > bestRate) {
+                    bestRate = rate;
+                    bestGameLabel = `${GAME_LABELS[gid] || gid} ${rate}%`;
+                  }
+                }
+              });
+
+              return (
+                <div className="grid grid-cols-3 gap-2 mt-5 pt-4 border-t border-slate-100 relative z-10">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playClick();
+                      setDailyRewardModalOpen(true);
+                    }}
+                    className="relative bg-amber-50/70 hover:bg-amber-100/80 active:scale-95 transition-all rounded-2xl p-2.5 flex flex-col items-center text-center cursor-pointer border border-transparent hover:border-amber-200"
+                  >
+                    {canClaimDailyReward && (
+                      <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-amber-500 animate-ping" />
+                    )}
+                    {canClaimDailyReward && (
+                      <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-amber-500" />
+                    )}
+                    <Flame size={15} className="text-amber-500 mb-1" />
+                    <span className="text-xs font-black text-slate-800">{loginStreak || 1}d</span>
+                    <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Streak</span>
+                  </button>
+                  <div className="bg-emerald-50/70 rounded-2xl p-2.5 flex flex-col items-center text-center">
+                    <Trophy size={15} className="text-emerald-500 mb-1" />
+                    <span className="text-[11px] font-black text-slate-800 truncate w-full">{bestGameLabel}</span>
+                    <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Luckiest</span>
+                  </div>
+                  <div className="bg-indigo-50/70 rounded-2xl p-2.5 flex flex-col items-center text-center">
+                    <Gamepad2 size={15} className="text-indigo-500 mb-1" />
+                    <span className="text-xs font-black text-slate-800">{gamesPlayed || 0}</span>
+                    <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Played</span>
+                  </div>
+                </div>
+              );
+            })()}
           </div>
 
 
@@ -320,7 +381,7 @@ const UserPage: React.FC<UserPageProps> = ({ onBack }) => {
                 <Sparkles size={18} className="text-amber-500" />
                 <h3 className="font-black text-slate-900 uppercase tracking-widest text-xs">Daily Motto</h3>
               </div>
-              <button 
+              <button
                 onClick={() => { playClick(); setZoomedType('motto'); }}
                 className="bg-white rounded-[2.5rem] shadow-sm border border-slate-100 relative overflow-hidden w-full aspect-video flex flex-col justify-center active:scale-[0.98] transition-transform"
               >
@@ -339,7 +400,7 @@ const UserPage: React.FC<UserPageProps> = ({ onBack }) => {
             <div className="grid grid-cols-3 gap-3">
               {luckIndicators.slice(0, 3).map((indicator) => {
                 const isDaily = indicator.label === 'Daily';
-                
+
                 return (
                   <div key={indicator.label} className="flex flex-col gap-2">
                     {/* Label Above */}
@@ -352,17 +413,16 @@ const UserPage: React.FC<UserPageProps> = ({ onBack }) => {
                       </div>
                     </div>
 
-                    <button 
+                    <button
                       onClick={() => { playClick(); setZoomedType(indicator.label.toLowerCase() as any); }}
-                      className={`bg-white rounded-[1.5rem] shadow-sm flex flex-col items-center justify-center relative overflow-hidden aspect-square transition-all duration-500 active:scale-95 ${
-                        indicator.label === 'Monthly' && monthlyStats.total > 0
-                          ? (monthlyScore > 50 
-                              ? 'border-4 border-emerald-500 shadow-[0_0_20px_rgba(16,185,129,0.4)]' 
-                              : (monthlyScore < 50 
-                                  ? 'border-4 border-red-500 shadow-[0_0_15px_rgba(239,68,68,0.3)]'
-                                  : 'border-2 border-slate-100'))
-                          : 'border-2 border-slate-100'
-                      }`}
+                      className={`bg-white rounded-[1.5rem] shadow-sm flex flex-col items-center justify-center relative overflow-hidden aspect-square transition-all duration-500 active:scale-95 ${indicator.label === 'Monthly' && monthlyStats.total > 0
+                        ? (monthlyScore > 50
+                          ? 'border-4 border-emerald-500 shadow-[0_0_20px_rgba(16,185,129,0.4)]'
+                          : (monthlyScore < 50
+                            ? 'border-4 border-red-500 shadow-[0_0_15px_rgba(239,68,68,0.3)]'
+                            : 'border-2 border-slate-100'))
+                        : 'border-2 border-slate-100'
+                        }`}
                     >
                       {isDaily && dailyLuckImage ? (
                         <img src={dailyLuckImage} alt="Luck Status" className="absolute inset-0 w-full h-full object-cover" />
@@ -372,11 +432,11 @@ const UserPage: React.FC<UserPageProps> = ({ onBack }) => {
                             {indicator.label === 'Weekly' ? (
                               <WeeklyLuck days={weeklyCloverData} />
                             ) : indicator.label === 'Monthly' ? (
-                              <LuckScales 
+                              <LuckScales
                                 status={
-                                  monthlyStats.total === 0 || monthlyScore === 50 ? 'balanced' : 
-                                  (monthlyScore > 50 ? 'lucky' : 'unlucky')
-                                } 
+                                  monthlyStats.total === 0 || monthlyScore === 50 ? 'balanced' :
+                                    (monthlyScore > 50 ? 'lucky' : 'unlucky')
+                                }
                               />
                             ) : (
                               <div className="text-lg font-black text-slate-900 leading-none">%{indicator.score}</div>
@@ -404,7 +464,7 @@ const UserPage: React.FC<UserPageProps> = ({ onBack }) => {
                     </div>
                   </div>
 
-                  <button 
+                  <button
                     onClick={() => { playClick(); setZoomedType('yearly'); }}
                     className="bg-white rounded-[2rem] shadow-sm border border-slate-100 relative overflow-hidden w-full aspect-video flex flex-col justify-center active:scale-[0.98] transition-transform"
                   >
@@ -429,7 +489,7 @@ const UserPage: React.FC<UserPageProps> = ({ onBack }) => {
                 <Users size={18} className="text-slate-400" />
                 <h3 className="font-black text-slate-900 uppercase tracking-widest text-xs">Friends</h3>
                 {!isAddingFriend && (
-                  <button 
+                  <button
                     onClick={() => { setIsAddingFriend(true); playClick(); }}
                     className="ml-2 flex items-center gap-1 text-[10px] font-black text-emerald-500 bg-emerald-50 px-2 py-1 rounded-full hover:bg-emerald-100 transition-all active:scale-95 border border-emerald-100 shadow-sm shadow-emerald-500/5"
                   >
@@ -445,14 +505,14 @@ const UserPage: React.FC<UserPageProps> = ({ onBack }) => {
             {/* Inline Add Input */}
             <AnimatePresence>
               {isAddingFriend && (
-                <motion.div 
+                <motion.div
                   initial={{ opacity: 0, y: -10 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -10 }}
                   className="px-1 space-y-2"
                 >
                   <div className="flex items-center gap-2 bg-white p-2 rounded-2xl border-2 border-emerald-100 shadow-sm shadow-emerald-500/5">
-                    <input 
+                    <input
                       autoFocus
                       type="text"
                       placeholder="Type bot name (e.g. Blondie8)..."
@@ -466,82 +526,21 @@ const UserPage: React.FC<UserPageProps> = ({ onBack }) => {
                       }}
                       className="flex-1 bg-transparent px-3 py-2 text-sm font-bold text-slate-800 placeholder:text-slate-300 focus:outline-none"
                     />
-                    <button 
+                    <button
                       onClick={() => { setIsAddingFriend(false); setNewFriendName(''); }}
                       className="p-2 text-slate-400 hover:bg-slate-50 rounded-xl transition-colors"
                     >
                       <X size={16} />
                     </button>
                   </div>
-
-                  {/* Search Results */}
-                  {newFriendName.trim().length > 0 && (
-                    <motion.div 
-                      initial={{ opacity: 0, scale: 0.95 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      className="bg-white rounded-2xl border border-slate-100 shadow-xl overflow-hidden max-h-60 overflow-y-auto custom-scrollbar flex flex-col"
-                    >
-                      <div className="bg-slate-50 px-4 py-2 border-b border-slate-100 flex items-center justify-between">
-                        <span className="text-[9px] font-black text-slate-400 uppercase tracking-[0.2em]">Global Directory</span>
-                        <Globe size={10} className="text-slate-300" />
-                      </div>
-                      
-                      {(() => {
-                        const available = SYSTEM_PLAYERS.filter(bot => !friends?.some(f => f.id === bot.id));
-                        const matches = available.filter(bot => 
-                          bot.name.toLowerCase().includes(newFriendName.toLowerCase())
-                        );
-
-                        if (matches.length === 0) {
-                          return (
-                            <div className="p-6 text-center">
-                              <Users size={24} className="mx-auto mb-2 text-slate-200" />
-                              <div className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
-                                No players found
-                              </div>
-                            </div>
-                          );
-                        }
-
-                        return matches.map(bot => (
-                          <button
-                            key={bot.id}
-                            onClick={() => {
-                              addFriend(bot);
-                              setNewFriendName('');
-                              setIsAddingFriend(false);
-                              playClick();
-                            }}
-                            className="w-full p-4 flex items-center justify-between hover:bg-emerald-50 transition-colors border-b border-slate-50 last:border-0 group text-left"
-                          >
-                            <div className="flex items-center gap-3">
-                              <div className={`w-10 h-10 ${bot.avatarColor} rounded-xl flex items-center justify-center text-white text-xs font-black shadow-sm`}>
-                                {bot.name.charAt(0)}
-                              </div>
-                              <div>
-                                <div className="text-sm font-bold text-slate-800 group-hover:text-emerald-600 transition-colors">{bot.name}</div>
-                                <div className="flex items-center gap-1.5">
-                                  <div className={`w-1.5 h-1.5 rounded-full ${bot.isOnline ? 'bg-emerald-500 animate-pulse' : 'bg-slate-300'}`} />
-                                  <span className="text-[9px] text-slate-400 font-medium uppercase tracking-tight">
-                                    {bot.isOnline ? 'Online' : 'Offline'}
-                                  </span>
-                                </div>
-                              </div>
-                            </div>
-                            <Plus size={16} className="text-emerald-500 bg-emerald-50 p-1 rounded-lg group-hover:scale-110 transition-transform" />
-                          </button>
-                        ));
-                      })()}
-                    </motion.div>
-                  )}
                 </motion.div>
               )}
             </AnimatePresence>
-            
+
             <div className="space-y-2">
               {friends && friends.length > 0 ? (
                 friends.map((friend) => (
-                  <div 
+                  <div
                     key={friend.id}
                     className="bg-white p-4 rounded-3xl shadow-sm border border-slate-100 flex items-center justify-between group hover:border-emerald-100 transition-all"
                   >
@@ -559,7 +558,7 @@ const UserPage: React.FC<UserPageProps> = ({ onBack }) => {
                         </div>
                       </div>
                     </div>
-                    <button 
+                    <button
                       onClick={(e) => {
                         e.stopPropagation();
                         removeFriend(friend.id);
@@ -582,17 +581,26 @@ const UserPage: React.FC<UserPageProps> = ({ onBack }) => {
         </div>
       </div>
 
-      {/* Zoom Overlay */}
-      {zoomedType && (
+      {/* Daily Motto Zoomable Lightbox */}
+      <ImageZoomModal
+        isOpen={zoomedType === 'motto' && !!dailyMottoImage}
+        src={dailyMottoImage}
+        alt="Daily Motto"
+        caption="Daily Motto"
+        onClose={() => setZoomedType(null)}
+      />
+
+      {/* Zoom Overlay (Daily / Weekly / Monthly / Yearly) */}
+      {zoomedType && zoomedType !== 'motto' && (
         <div className="fixed inset-0 z-[200] flex items-center justify-center p-6 sm:p-12">
-          <motion.div 
+          <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             className="absolute inset-0 bg-slate-900/90 backdrop-blur-md"
             onClick={() => setZoomedType(null)}
           />
-          <motion.div 
+          <motion.div
             layoutId={`zoom-${zoomedType}`}
             initial={{ scale: 0.5, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
@@ -608,11 +616,11 @@ const UserPage: React.FC<UserPageProps> = ({ onBack }) => {
               <WeeklyLuck days={weeklyCloverData} zoomed />
             )}
             {zoomedType === 'monthly' && (
-              <LuckScales 
+              <LuckScales
                 status={
-                  monthlyStats.total === 0 || monthlyScore === 50 ? 'balanced' : 
-                  (monthlyScore > 50 ? 'lucky' : 'unlucky')
-                } 
+                  monthlyStats.total === 0 || monthlyScore === 50 ? 'balanced' :
+                    (monthlyScore > 50 ? 'lucky' : 'unlucky')
+                }
               />
             )}
             {zoomedType === 'yearly' && (
@@ -622,13 +630,13 @@ const UserPage: React.FC<UserPageProps> = ({ onBack }) => {
                 autoPlay
                 loop
                 playsInline
-                // Sound on when zoomed
+              // Sound on when zoomed
               />
             )}
             {zoomedType === 'motto' && dailyMottoImage && (
               <img src={dailyMottoImage} alt="Daily Motto Zoomed" className="w-full h-full object-cover" />
             )}
-            
+
             {/* Info Overlay */}
             <div className="absolute top-0 left-0 right-0 p-8 flex flex-col items-center gap-2 bg-gradient-to-b from-black/40 to-transparent pointer-events-none">
               {(() => {
@@ -638,7 +646,7 @@ const UserPage: React.FC<UserPageProps> = ({ onBack }) => {
                     Click to Close
                   </div>
                 );
-                
+
                 return (
                   <>
                     <div className="flex flex-col items-center">
@@ -668,20 +676,20 @@ const UserPage: React.FC<UserPageProps> = ({ onBack }) => {
       {/* Avatar Picker Modal */}
       {isPickerOpen && (
         <div className="fixed inset-0 z-[120] flex items-center justify-center p-4">
-          <motion.div 
+          <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm"
             onClick={() => setIsPickerOpen(false)}
           />
-          <motion.div 
+          <motion.div
             initial={{ scale: 0.9, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             className="relative w-full max-w-sm bg-white rounded-[2.5rem] overflow-hidden shadow-2xl flex flex-col max-h-[70vh]"
           >
             <div className="p-6 border-b border-slate-100 flex items-center justify-between">
               <h3 className="font-black text-slate-900 uppercase tracking-widest text-sm">Select Avatar</h3>
-              <button 
+              <button
                 onClick={() => setIsPickerOpen(false)}
                 className="text-slate-400 hover:text-slate-600"
               >
@@ -693,9 +701,8 @@ const UserPage: React.FC<UserPageProps> = ({ onBack }) => {
                 <button
                   key={index}
                   onClick={() => handleSelectAvatar(index)}
-                  className={`aspect-square rounded-2xl overflow-hidden border-4 transition-all active:scale-95 ${
-                    selectedAvatarIndex === index ? 'border-emerald-500' : 'border-transparent hover:border-slate-100'
-                  }`}
+                  className={`aspect-square rounded-2xl overflow-hidden border-4 transition-all active:scale-95 ${selectedAvatarIndex === index ? 'border-emerald-500' : 'border-transparent hover:border-slate-100'
+                    }`}
                 >
                   <img src={avatar} alt={`Avatar ${index + 1}`} className="w-full h-full object-cover" />
                 </button>

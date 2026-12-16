@@ -21,7 +21,14 @@ interface SocketContextType {
   setCoinFlipInvite: (inv: { from: string; fromSocketId: string; gameId: string } | null) => void;
   isWaitingForOpponent: boolean;
   setWaitingForOpponent: (isWaiting: boolean) => void;
+  waitingOpponentName: string | null;
+  setWaitingOpponentName: (name: string | null) => void;
+  pendingMatchEvent: { event: string; data: any } | null;
+  clearPendingMatchEvent: () => void;
   fetchOnlineUsers: () => Promise<{id: string; name: string}[]>;
+  findMatch: () => void;
+  challengeUser: (targetName: string) => void;
+  makeChoice: (gameId: string, choice: string) => void;
   socketUrl: string;
   setSocketUrl: (url: string) => void;
 }
@@ -29,7 +36,7 @@ interface SocketContextType {
 const SocketContext = createContext<SocketContextType | undefined>(undefined);
 
 export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { user } = useAppContext();
+  const { user, showToast } = useAppContext();
   const [socket, setSocket] = useState<Socket | null>(null);
   const [socketUrl, setSocketUrlState] = useState(() => localStorage.getItem('custom_socket_url') || DEFAULT_SOCKET_URL);
   const [onlineCount, setOnlineCount] = useState(0);
@@ -40,10 +47,26 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [wheelOfFortuneInvite, setWheelOfFortuneInvite] = useState<{ from: string; fromSocketId: string; gameId: string } | null>(null);
   const [coinFlipInvite, setCoinFlipInvite] = useState<{ from: string; fromSocketId: string; gameId: string } | null>(null);
   const [isWaitingForOpponent, setWaitingForOpponent] = useState(false);
+  const [waitingOpponentName, setWaitingOpponentName] = useState<string | null>(null);
+  const [pendingMatchEvent, setPendingMatchEvent] = useState<{ event: string; data: any } | null>(null);
+
+  const clearPendingMatchEvent = () => setPendingMatchEvent(null);
 
   const setSocketUrl = (url: string) => {
     localStorage.setItem('custom_socket_url', url);
     setSocketUrlState(url);
+  };
+
+  const findMatch = () => {
+    socket?.emit('find_random_match');
+  };
+
+  const challengeUser = (targetName: string) => {
+    socket?.emit('challenge_user', targetName);
+  };
+
+  const makeChoice = (gameId: string, choice: string) => {
+    socket?.emit('make_choice', { gameId, choice });
   };
 
   const fetchOnlineUsers = (): Promise<{id: string; name: string}[]> => {
@@ -60,7 +83,6 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       
       const handleList = (users: {id: string; name: string}[]) => {
         clearTimeout(timeout);
-        console.log('Received online users list:', users);
         socket.off('online_users_list', handleList);
         resolve(users);
       };
@@ -71,12 +93,12 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   };
 
   useEffect(() => {
+    if (import.meta.env.VITE_WEB_DEMO === 'true') return;
     if (!socketUrl || socketUrl.trim().length === 0) return;
     const newSocket = io(socketUrl);
     setSocket(newSocket);
 
     newSocket.on('connect', () => {
-      console.log('Connected to socket server');
       if (user) {
         newSocket.emit('join', { id: user.email, name: user.name });
       }
@@ -112,29 +134,35 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
     newSocket.on('user_not_found', () => {
       setWaitingForOpponent(false);
-      alert("No match found or user not found.");
+      setWaitingOpponentName(null);
+      showToast('No match found or player is offline.', 'error');
     });
 
-    // Clear waiting state globally when any game starts
-    const handleGameStarted = (event: string) => {
-      console.log(`Socket event received: ${event}, clearing waiting state`);
+    newSocket.on('challenge_sent', (data?: { to?: string }) => {
+      setWaitingForOpponent(true);
+      if (data?.to) setWaitingOpponentName(data.to);
+    });
+
+    newSocket.on('invite_sent', (data?: { to?: string }) => {
+      setWaitingForOpponent(true);
+      if (data?.to) setWaitingOpponentName(data.to);
+    });
+
+    // Clear waiting state and buffer the start payload so newly mounted game screens never miss it
+    const handleGameStarted = (event: string) => (data: any) => {
       setWaitingForOpponent(false);
+      setWaitingOpponentName(null);
+      setPendingMatchEvent({ event, data });
     };
 
-    newSocket.on('short_straw_started', () => handleGameStarted('short_straw_started'));
-    newSocket.on('spin_bottle_started', () => handleGameStarted('spin_bottle_started'));
-    newSocket.on('bride_bouquet_started', () => handleGameStarted('bride_bouquet_started'));
-    newSocket.on('wheel_of_fortune_started', () => handleGameStarted('wheel_of_fortune_started'));
-    newSocket.on('coin_flip_started', () => handleGameStarted('coin_flip_started'));
-    newSocket.on('match_found', () => handleGameStarted('match_found'));
+    newSocket.on('short_straw_started', handleGameStarted('short_straw_started'));
+    newSocket.on('spin_bottle_started', handleGameStarted('spin_bottle_started'));
+    newSocket.on('bride_bouquet_started', handleGameStarted('bride_bouquet_started'));
+    newSocket.on('wheel_of_fortune_started', handleGameStarted('wheel_of_fortune_started'));
+    newSocket.on('coin_flip_started', handleGameStarted('coin_flip_started'));
+    newSocket.on('match_found', handleGameStarted('match_found'));
     
-    newSocket.on('bot_challenge_pending', () => {
-      console.log('Socket event received: bot_challenge_pending, setting waiting state to true');
-      setWaitingForOpponent(true);
-    });
-
     newSocket.on('waiting_for_match', () => {
-      console.log('Socket event received: waiting_for_match, setting waiting state to true');
       setWaitingForOpponent(true);
     });
 
@@ -148,7 +176,6 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     if (!socket || !user) return;
 
     const handleConnect = () => {
-      console.log('Socket connected/reconnected, emitting join');
       socket.emit('join', { id: user.email, name: user.name });
     };
 
@@ -180,7 +207,14 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       setCoinFlipInvite,
       isWaitingForOpponent,
       setWaitingForOpponent,
+      waitingOpponentName,
+      setWaitingOpponentName,
+      pendingMatchEvent,
+      clearPendingMatchEvent,
       fetchOnlineUsers,
+      findMatch,
+      challengeUser,
+      makeChoice,
       socketUrl,
       setSocketUrl
     }}>

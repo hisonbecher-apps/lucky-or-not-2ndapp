@@ -12,7 +12,7 @@ const DevSplashPage: React.FC<DevSplashPageProps> = ({ onComplete }) => {
       onClick={onComplete}
     >
       <img 
-        src="/dev_splash.png" 
+        src="/dev_splash.webp" 
         alt="Developer Splash" 
         className="absolute inset-0 w-full h-full object-cover"
       />

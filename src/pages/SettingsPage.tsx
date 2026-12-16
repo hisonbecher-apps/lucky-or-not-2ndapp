@@ -1,11 +1,7 @@
 import React, { useState } from 'react';
 import { useAppContext } from '../context/AppContext';
-import { useSocket } from '../context/SocketContext';
-import { Volume2, VolumeX, RotateCcw, Shield, Info, Music, X, Globe } from 'lucide-react';
-import { auth } from '../lib/firebase';
-import { signOut } from 'firebase/auth';
+import { Volume2, VolumeX, RotateCcw, Shield, Info, Music, X } from 'lucide-react';
 import { useDragToScroll } from '../hooks/useDragToScroll';
-import { getAvatarUrl } from '../lib/avatarUtils';
 import GlobalHeader from '../components/GlobalHeader';
 import { motion, AnimatePresence } from 'motion/react';
 import privacyPolicyText from '../Privacy Policy.txt?raw';
@@ -20,24 +16,20 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ onBack, onOpenProfile }) =>
     soundVolume, setSoundVolume,
     musicVolume, setMusicVolume,
     resetMottoPreference,
-    user, 
-    setUser,
-    selectedAvatarIndex
+    showToast
   } = useAppContext();
-  const { socketUrl, setSocketUrl } = useSocket();
-  const [serverUrl, setServerUrl] = useState(socketUrl);
   const scrollRef = useDragToScroll();
   const [showPrivacy, setShowPrivacy] = useState(false);
+  const [showResetConfirm, setShowResetConfirm] = useState(false);
 
   const handleBack = () => {
     onBack();
   };
 
-  const handleReset = () => {
-    if (confirm('Reset all preferences? This will show the daily motto again.')) {
-      resetMottoPreference();
-      alert('Preferences reset!');
-    }
+  const confirmReset = () => {
+    resetMottoPreference();
+    setShowResetConfirm(false);
+    showToast('Preferences reset! Daily motto will show on next launch.', 'success');
   };
 
   return (
@@ -52,44 +44,6 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ onBack, onOpenProfile }) =>
         ref={scrollRef}
         className="flex-1 px-6 space-y-6 overflow-y-auto pb-8 select-none"
       >
-        {/* Profile Section */}
-        {user && (
-          <div 
-            onClick={onOpenProfile}
-            className="bg-white p-5 rounded-3xl shadow-sm border border-slate-100 cursor-pointer hover:border-emerald-200 transition-all active:scale-[0.98]"
-          >
-            <div className="flex items-center gap-4">
-              <div className="w-14 h-14 bg-white rounded-2xl flex items-center justify-center overflow-hidden border-2 border-slate-100">
-                <img 
-                  src={getAvatarUrl(selectedAvatarIndex)} 
-                  alt="Avatar" 
-                  className="w-full h-full object-cover"
-                />
-              </div>
-              <div className="text-left flex-1 min-w-0">
-                <div className="font-black text-slate-800 truncate">{user.name}</div>
-                <div className="text-xs text-slate-400 font-medium truncate">{user.email}</div>
-              </div>
-              <button 
-                onClick={async (e) => {
-                  e.stopPropagation();
-                  if (confirm('Are you sure you want to sign out? Your progress will be saved locally.')) {
-                    try {
-                      await signOut(auth);
-                    } catch (err) {
-                      console.error("Sign out error:", err);
-                    }
-                    setUser(null);
-                  }
-                }}
-                className="text-xs font-bold text-red-400 hover:text-red-500 transition-colors"
-              >
-                Sign Out
-              </button>
-            </div>
-          </div>
-        )}
-
         {/* Sound Volume Section */}
         <div className="bg-white p-5 rounded-3xl shadow-sm border border-slate-100">
           <div className="flex items-center gap-4 mb-4">
@@ -160,7 +114,7 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ onBack, onOpenProfile }) =>
 
         {/* Reset Motto */}
         <button 
-          onClick={handleReset}
+          onClick={() => setShowResetConfirm(true)}
           className="w-full bg-white p-5 rounded-3xl flex items-center justify-between shadow-sm border border-slate-100 hover:border-amber-200 transition-all group text-left"
         >
           <div className="flex items-center gap-4">
@@ -173,37 +127,6 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ onBack, onOpenProfile }) =>
             </div>
           </div>
         </button>
-
-        {/* Server Config Card */}
-        <div className="bg-white p-5 rounded-3xl shadow-sm border border-slate-100 text-left">
-          <div className="flex items-center gap-4 mb-4">
-            <div className="p-3 rounded-2xl bg-indigo-50 text-indigo-500">
-              <Globe size={24} />
-            </div>
-            <div className="text-left">
-              <div className="font-bold text-slate-800">Multiplayer Server URL</div>
-              <div className="text-xs text-slate-400 font-medium">Configure game server address</div>
-            </div>
-          </div>
-          <div className="flex gap-2">
-            <input 
-              type="text" 
-              placeholder="e.g. http://192.168.1.100:3001"
-              value={serverUrl}
-              onChange={(e) => setServerUrl(e.target.value)}
-              className="flex-1 px-4 py-2.5 bg-slate-50 border border-slate-100 rounded-2xl text-sm font-medium focus:outline-none focus:border-emerald-500 text-slate-700"
-            />
-            <button 
-              onClick={() => {
-                setSocketUrl(serverUrl);
-                alert('Server URL saved! Reconnecting...');
-              }}
-              className="px-5 py-2.5 bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-white rounded-2xl font-bold text-sm transition-all shadow-sm shadow-emerald-500/20 shrink-0"
-            >
-              Save
-            </button>
-          </div>
-        </div>
 
         {/* Privacy Policy */}
         <button 
@@ -229,6 +152,49 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ onBack, onOpenProfile }) =>
           <div className="text-[10px] text-slate-300 font-medium">Crafted with luck & magic</div>
         </div>
       </div>
+
+      {/* Reset Confirmation Modal */}
+      <AnimatePresence>
+        {showResetConfirm && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setShowResetConfirm(false)}
+            className="fixed inset-0 z-[100] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-6"
+          >
+            <motion.div
+              initial={{ scale: 0.9, y: 16 }}
+              animate={{ scale: 1, y: 0 }}
+              exit={{ scale: 0.9, y: 16 }}
+              onClick={e => e.stopPropagation()}
+              className="bg-white w-full max-w-xs rounded-[2rem] p-6 shadow-2xl text-center"
+            >
+              <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-500 flex items-center justify-center mx-auto mb-3">
+                <RotateCcw size={24} />
+              </div>
+              <h3 className="font-black text-slate-800 text-lg mb-1">Reset Preferences?</h3>
+              <p className="text-xs text-slate-500 font-medium mb-6">
+                This will show the daily motto screen again on your next launch.
+              </p>
+              <div className="flex gap-2">
+                <button
+                  onClick={() => setShowResetConfirm(false)}
+                  className="flex-1 py-3 rounded-2xl bg-slate-100 text-slate-500 font-bold text-sm hover:bg-slate-200 transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={confirmReset}
+                  className="flex-1 py-3 rounded-2xl bg-amber-500 text-white font-bold text-sm hover:bg-amber-600 transition-colors"
+                >
+                  Reset
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Privacy Modal */}
       <AnimatePresence>

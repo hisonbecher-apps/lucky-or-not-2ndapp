@@ -2,12 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { useAppContext } from '../context/AppContext';
 import { MOTTOS } from '../types';
-import { Quote, Image as ImageIcon } from 'lucide-react';
-
-// Automatically load all images from the mottos folder (eagerly loaded)
-// @ts-ignore
-const imageModules = import.meta.glob('../assets/mottos/*.{png,jpg,jpeg,gif,webp}', { eager: true });
-const mottoImages = Object.values(imageModules).map((mod: any) => mod.default as string);
+import { Quote, Image as ImageIcon, ZoomIn } from 'lucide-react';
+import ImageZoomModal from '../components/ImageZoomModal';
+import { getDailyMottoImage } from '../utils/dailyMotto';
 
 interface MottoPageProps {
   onContinue: () => void;
@@ -18,53 +15,10 @@ const MottoPage: React.FC<MottoPageProps> = ({ onContinue }) => {
   const motto = MOTTOS[selectedMottoIndex % MOTTOS.length];
 
   const [imageSrc, setImageSrc] = useState<string | null>(null);
+  const [isZoomOpen, setIsZoomOpen] = useState(false);
 
   useEffect(() => {
-    if (mottoImages.length === 0) return;
-
-    const today = new Date().toDateString();
-    const lastDate = localStorage.getItem('lucky_or_not_daily_motto_date');
-    const savedMotto = localStorage.getItem('lucky_or_not_daily_motto_image');
-
-    if (lastDate === today && savedMotto && mottoImages.includes(savedMotto)) {
-      setImageSrc(savedMotto);
-      return;
-    }
-
-    const storageKey = 'lucky_or_not_motto_bag';
-    let bag: number[] = [];
-    try {
-      const stored = localStorage.getItem(storageKey);
-      if (stored) {
-        bag = JSON.parse(stored);
-      }
-    } catch (e) {
-      console.error('Failed to parse motto bag', e);
-    }
-
-    // Ensure bag elements are valid indices
-    bag = bag.filter(idx => idx >= 0 && idx < mottoImages.length);
-
-    if (bag.length === 0) {
-      // Refill the bag with all possible indices
-      bag = Array.from({ length: mottoImages.length }, (_, i) => i);
-      // Shuffle the bag
-      for (let i = bag.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [bag[i], bag[j]] = [bag[j], bag[i]];
-      }
-    }
-
-    // Pick the last element from the shuffled bag
-    const pickedIndex = bag.pop();
-
-    if (pickedIndex !== undefined) {
-      setImageSrc(mottoImages[pickedIndex]);
-      // Save the updated bag back to storage
-      localStorage.setItem(storageKey, JSON.stringify(bag));
-      localStorage.setItem('lucky_or_not_daily_motto_image', mottoImages[pickedIndex]);
-      localStorage.setItem('lucky_or_not_daily_motto_date', today);
-    }
+    setImageSrc(getDailyMottoImage());
   }, []);
 
   const handleContinue = () => {
@@ -79,13 +33,19 @@ const MottoPage: React.FC<MottoPageProps> = ({ onContinue }) => {
     <div className="h-full w-full flex flex-col bg-white p-8 pb-20">
       <div className="flex-1 flex flex-col items-center justify-center text-center">
         {imageSrc ? (
-          <motion.div
+          <motion.button
+            type="button"
             initial={{ scale: 0.8, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
-            className="w-full max-w-xs aspect-square rounded-3xl border-4 border-amber-100 overflow-hidden relative mb-8 shadow-xl"
+            onClick={() => setIsZoomOpen(true)}
+            aria-label="Zoom daily motto"
+            className="w-full max-w-xs aspect-square rounded-3xl border-4 border-amber-100 overflow-hidden relative mb-8 shadow-xl group cursor-zoom-in active:scale-[0.98] transition-transform"
           >
             <img src={imageSrc} alt="Motivation" className="w-full h-full object-cover" />
-          </motion.div>
+            <div className="absolute bottom-3 right-3 p-2 rounded-full bg-slate-900/55 text-white backdrop-blur-sm border border-white/25 shadow-md group-hover:scale-110 transition-transform">
+              <ZoomIn size={16} />
+            </div>
+          </motion.button>
         ) : (
           <motion.div
             initial={{ scale: 0.8, opacity: 0 }}
@@ -137,6 +97,14 @@ const MottoPage: React.FC<MottoPageProps> = ({ onContinue }) => {
           Let's Try
         </button>
       </div>
+
+      <ImageZoomModal
+        isOpen={isZoomOpen}
+        src={imageSrc}
+        alt="Daily Motto"
+        caption="Daily Motto"
+        onClose={() => setIsZoomOpen(false)}
+      />
     </div>
   );
 };

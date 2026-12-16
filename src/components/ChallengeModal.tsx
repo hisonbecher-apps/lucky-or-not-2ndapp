@@ -2,9 +2,11 @@ import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { X, Swords, User, Dice5, Loader2, Play } from 'lucide-react';
 import { GAMES, GameId } from '../types';
-import { useAppContext, SYSTEM_PLAYERS } from '../context/AppContext';
+import { useAppContext } from '../context/AppContext';
 import { useSocket } from '../context/SocketContext';
 import { useDragToScroll } from '../hooks/useDragToScroll';
+import { db } from '../lib/firebase';
+import { collection, getDocs } from 'firebase/firestore';
 
 interface ChallengeModalProps {
   isOpen: boolean;
@@ -15,11 +17,12 @@ interface ChallengeModalProps {
 const SUPPORTED_GAMES: GameId[] = ['rps', 'short-straw', 'spin-bottle', 'wheel-of-fortune', 'coin-flip', 'bride-bouquet'];
 
 const ChallengeModal: React.FC<ChallengeModalProps> = ({ isOpen, onClose, onChallenge }) => {
-  const { playClick, user, friends } = useAppContext();
-  const { socket, fetchOnlineUsers, setWaitingForOpponent } = useSocket();
+  const { playClick, user, friends, showToast } = useAppContext();
+  const { socket, fetchOnlineUsers, setWaitingForOpponent, setWaitingOpponentName } = useSocket();
   
   const [selectedGame, setSelectedGame] = useState<GameId>('rps');
   const [onlinePlayers, setOnlinePlayers] = useState<{id: string, name: string}[]>([]);
+  const [allDbUsers, setAllDbUsers] = useState<{id: string, name: string}[]>([]);
   const [isLoadingPlayers, setIsLoadingPlayers] = useState(false);
   const [isSending, setIsSending] = useState(false);
   
@@ -34,8 +37,10 @@ const ChallengeModal: React.FC<ChallengeModalProps> = ({ isOpen, onClose, onChal
 
   const contentRef = useDragToScroll();
 
+  const isWebDemo = import.meta.env.VITE_WEB_DEMO === 'true';
+
   useEffect(() => {
-    if (isOpen) {
+    if (isOpen && !isWebDemo) {
       loadOnlinePlayers();
       setIsSending(false);
       setShowYouChoosePopup(false);
@@ -45,13 +50,56 @@ const ChallengeModal: React.FC<ChallengeModalProps> = ({ isOpen, onClose, onChal
       if (randomIntervalRef.current) clearInterval(randomIntervalRef.current);
       if (randomTimeoutRef.current) clearTimeout(randomTimeoutRef.current);
     };
-  }, [isOpen]);
+  }, [isOpen, isWebDemo]);
+
+  if (isWebDemo) {
+    if (!isOpen) return null;
+    return (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-sm p-4" onClick={onClose}>
+        <div className="w-full max-w-sm rounded-3xl bg-white p-6 text-center shadow-2xl border border-emerald-100" onClick={(e) => e.stopPropagation()}>
+          <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-600">
+            <Swords size={28} />
+          </div>
+          <h3 className="text-xl font-black text-slate-900">Online Challenge Mode</h3>
+          <p className="mt-2 text-sm text-slate-600">
+            Online challenges against real players are available in the full Android app on Google Play!
+          </p>
+          <div className="mt-5 flex flex-col gap-2.5">
+            <a
+              href="https://play.google.com/store/apps/details?id=com.hisongamez.luckyornot"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full rounded-2xl bg-emerald-500 py-3 font-extrabold text-white shadow-lg shadow-emerald-500/25 hover:bg-emerald-600 transition"
+            >
+              ▶ Get on Google Play
+            </a>
+            <button
+              type="button"
+              onClick={onClose}
+              className="w-full rounded-2xl bg-slate-100 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-200 transition"
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   const loadOnlinePlayers = async () => {
     setIsLoadingPlayers(true);
     try {
-      const players = await fetchOnlineUsers();
+      const players = (await fetchOnlineUsers()).filter(p => !String(p.id || '').startsWith('bot_'));
       setOnlinePlayers(players);
+
+      const profilesRef = collection(db, 'public_profiles');
+      const snapshot = await getDocs(profilesRef);
+      const dbUsers: {id: string, name: string}[] = [];
+      snapshot.forEach(doc => {
+        const data = doc.data();
+        if (data.name) dbUsers.push({ id: doc.id, name: data.name });
+      });
+      setAllDbUsers(dbUsers);
     } catch (e) {
       console.error(e);
     }
@@ -61,7 +109,7 @@ const ChallengeModal: React.FC<ChallengeModalProps> = ({ isOpen, onClose, onChal
   const handleSend = (name: string) => {
     if (!name || !socket || !user) return;
     if (!socket.connected) {
-      alert("Socket server is not connected. If you are on a mobile device, please check if your server is configured and running on a public address.");
+      showToast('Server is not connected. Please check your connection.', 'error');
       return;
     }
     
@@ -77,6 +125,8 @@ const ChallengeModal: React.FC<ChallengeModalProps> = ({ isOpen, onClose, onChal
 
     const onInviteSent = () => {
       setIsSending(false);
+      setWaitingForOpponent(true);
+      setWaitingOpponentName(name);
       onChallenge(selectedGame);
       socket.off('user_not_found', onUserNotFound);
       socket.off('invite_sent', onInviteSent);
@@ -114,7 +164,7 @@ const ChallengeModal: React.FC<ChallengeModalProps> = ({ isOpen, onClose, onChal
     
     // Refresh players first to be sure
     setIsLoadingPlayers(true);
-    const players = await fetchOnlineUsers();
+    const players = (await fetchOnlineUsers()).filter(p => !String(p.id || '').startsWith('bot_'));
     setOnlinePlayers(players);
     setIsLoadingPlayers(false);
 
@@ -218,8 +268,12 @@ const ChallengeModal: React.FC<ChallengeModalProps> = ({ isOpen, onClose, onChal
                           : 'border-slate-100 bg-slate-50 hover:border-slate-200'
                       }`}
                     >
-                      <div className={`w-10 h-10 ${game.color} rounded-xl flex items-center justify-center text-xl shadow-inner`}>
-                        {game.icon}
+                      <div className={`w-11 h-11 ${game.color} rounded-xl flex items-center justify-center text-xl shadow-inner overflow-hidden p-1`}>
+                        {game.image ? (
+                          <img src={game.image} alt={game.title} className={`w-full h-full ${game.id === 'bride-bouquet' ? 'object-cover rounded-lg' : 'object-contain'}`} />
+                        ) : (
+                          game.icon
+                        )}
                       </div>
                       <span className="text-xs font-bold text-slate-700 text-center">{game.title}</span>
                     </button>
@@ -281,21 +335,27 @@ const ChallengeModal: React.FC<ChallengeModalProps> = ({ isOpen, onClose, onChal
                   <div className="flex-1 overflow-y-auto slim-scrollbar p-4 bg-slate-50">
                     {(() => {
                       const displayPlayers: {name: string, isFriend: boolean, isOnline: boolean}[] = [];
-                      
-                      // Add all system bots first
-                      SYSTEM_PLAYERS.forEach(bot => {
-                        const isFriend = friends?.some(f => f.name === bot.name) || false;
-                        displayPlayers.push({ name: bot.name, isFriend, isOnline: bot.isOnline });
-                      });
 
-                      // Add friends who are not already in displayPlayers (i.e. not bots)
+                      // Add real friends
                       friends?.forEach(f => {
+                        if (String(f.id || '').startsWith('bot_')) return;
                         if (!displayPlayers.some(dp => dp.name === f.name)) {
-                          displayPlayers.push({ name: f.name, isFriend: true, isOnline: f.isOnline });
+                          const isOnline = onlinePlayers.some(op => op.name === f.name);
+                          displayPlayers.push({ name: f.name, isFriend: true, isOnline });
                         }
                       });
 
-                      // Add online players who are not in displayPlayers (not bots, not friends) and not self
+                      // Add all users from Firestore DB (online or offline)
+                      allDbUsers.forEach(dbUser => {
+                        if (dbUser.name === user?.name) return; // skip self
+                        
+                        if (!displayPlayers.some(dp => dp.name === dbUser.name)) {
+                          const isOnline = onlinePlayers.some(op => op.name === dbUser.name);
+                          displayPlayers.push({ name: dbUser.name, isFriend: false, isOnline });
+                        }
+                      });
+
+                      // Fallback: Add any online players from socket that might not be in Firestore for some reason
                       onlinePlayers.forEach(p => {
                         if (!displayPlayers.some(dp => dp.name === p.name) && p.name !== user?.name) {
                           displayPlayers.push({ name: p.name, isFriend: false, isOnline: true });
@@ -310,6 +370,12 @@ const ChallengeModal: React.FC<ChallengeModalProps> = ({ isOpen, onClose, onChal
                           </div>
                         );
                       }
+
+                      displayPlayers.sort((a, b) => {
+                        if (a.isOnline !== b.isOnline) return a.isOnline ? -1 : 1;
+                        if (a.isFriend !== b.isFriend) return a.isFriend ? -1 : 1;
+                        return a.name.localeCompare(b.name);
+                      });
 
                       return (
                         <div className="space-y-2">

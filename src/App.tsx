@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { AppProvider, useAppContext } from './context/AppContext';
 import { SocketProvider } from './context/SocketContext';
@@ -19,40 +19,61 @@ import NumberGeneratorPage from './pages/NumberGeneratorPage';
 import BannerAd from './components/BannerAd';
 import AdModal from './components/AdModal';
 import { GameId } from './types';
-import { useSocket } from './context/SocketContext';
 import GlobalInvitations from './components/GlobalInvitations';
 import ChallengeModal from './components/ChallengeModal';
+import DailyLoginRewardModal from './components/DailyLoginRewardModal';
+import AppUpdateModal from './components/AppUpdateModal';
+import ToastContainer from './components/ToastContainer';
 import { adService } from './services/adService';
 import { Capacitor } from '@capacitor/core';
 import { App as CapApp } from '@capacitor/app';
+import { AppUpdate } from '@capawesome/capacitor-app-update';
 
 type Page = 'dev-splash' | 'splash' | 'register' | 'motto' | 'games' | 'game-detail' | 'settings' | 'profile' | 'number-generator';
 
+const LAST_AD_CREDITS_KEY = 'lucky_or_not_last_ad_credits';
+
 const AppContent: React.FC = () => {
-  const { skipMotto, refreshMotto, playClick, playMusic, user, gamesPlayed, creditsSpent, incrementGamesPlayed, addCredits } = useAppContext();
-  const { socket } = useSocket();
+  const { skipMotto, refreshMotto, playClick, playMusic, user, creditsSpent, incrementGamesPlayed, addCredits, canClaimDailyReward, isDailyRewardModalOpen, setDailyRewardModalOpen, showToast } = useAppContext();
+  const hasAutoPromptedDailyRewardRef = useRef(false);
+  const [updatePrompt, setUpdatePrompt] = useState<{
+    isOpen: boolean;
+    immediateAllowed: boolean;
+    flexibleAllowed: boolean;
+    isUpdating: boolean;
+  }>({
+    isOpen: false,
+    immediateAllowed: false,
+    flexibleAllowed: false,
+    isUpdating: false,
+  });
   const [currentPage, setCurrentPage] = useState<Page>('dev-splash');
   const [selectedGameId, setSelectedGameId] = useState<GameId | null>(null);
-  const [lastAdCredits, setLastAdCredits] = useState(0);
-  
-  // Ad state
+  const [lastAdCredits, setLastAdCredits] = useState<number>(() => {
+    const saved = localStorage.getItem(LAST_AD_CREDITS_KEY);
+    const parsed = saved ? Number(saved) : 0;
+    return Number.isFinite(parsed) ? parsed : 0;
+  });
+
+  // Ad & modal state
   const [isAdOpen, setIsAdOpen] = useState(false);
   const [isChallengeOpen, setIsChallengeOpen] = useState(false);
   const [adRewardType, setAdRewardType] = useState<'credits' | 'game_entry'>('credits');
-  const [pendingGameId, setPendingGameId] = useState<GameId | null>(null);
-  const [gamesActiveTab, setGamesActiveTab] = useState<string>('classic');
-  const { 
-    setMusicVolume, 
-    setSoundVolume, 
-    setMusicEnabled, 
-    setSoundEnabled,
-  } = useAppContext();
 
   useEffect(() => {
-    // Initial sound settings
-    const saved = localStorage.getItem('lucky_or_not_state');
     refreshMotto();
   }, []);
+
+  // Open Daily Login Reward modal right after Motto (when entering Games) on first login of the day
+  useEffect(() => {
+    if (currentPage === 'games' && canClaimDailyReward && !hasAutoPromptedDailyRewardRef.current) {
+      hasAutoPromptedDailyRewardRef.current = true;
+      const timer = setTimeout(() => {
+        setDailyRewardModalOpen(true);
+      }, 350);
+      return () => clearTimeout(timer);
+    }
+  }, [currentPage, canClaimDailyReward, setDailyRewardModalOpen]);
 
   // Back Button Support via Hash Routing
   useEffect(() => {
@@ -75,7 +96,7 @@ const AppContent: React.FC = () => {
         setCurrentPage(hash as Page);
       } else if (!hash) {
         if (!user) setCurrentPage('dev-splash');
-        else setCurrentPage('games');
+        else setCurrentPage(skipMotto ? 'games' : 'motto');
       }
     };
 
@@ -129,12 +150,16 @@ const AppContent: React.FC = () => {
     };
   }, [playMusic, playClick]);
 
-  // Handle global sign-out redirect
+  // Handle global redirects for auth state & guard empty game-detail
   useEffect(() => {
-    if (!user && currentPage !== 'splash' && currentPage !== 'register') {
+    if (!user && currentPage !== 'dev-splash' && currentPage !== 'splash' && currentPage !== 'register') {
       setCurrentPage('splash');
+    } else if (user && (currentPage === 'dev-splash' || currentPage === 'splash' || currentPage === 'register')) {
+      setCurrentPage(skipMotto ? 'games' : 'motto');
+    } else if (currentPage === 'game-detail' && !selectedGameId) {
+      setCurrentPage('games');
     }
-  }, [user, currentPage]);
+  }, [user, currentPage, selectedGameId, skipMotto]);
 
   const navigateBack = (forceChallenge?: any) => {
     playClick();
@@ -156,12 +181,81 @@ const AppContent: React.FC = () => {
     }
   };
 
+  // Check for App Updates from Google Play and ask the user before updating
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+
+    const initUpdate = async () => {
+      try {
+        const result = await AppUpdate.getAppUpdateInfo();
+        // 2 means UPDATE_AVAILABLE
+        if (result.updateAvailability === 2) {
+          setUpdatePrompt({
+            isOpen: true,
+            immediateAllowed: !!result.immediateUpdateAllowed,
+            flexibleAllowed: !!result.flexibleUpdateAllowed,
+            isUpdating: false,
+          });
+        }
+      } catch (err) {
+        console.error('App Update check failed', err);
+      }
+    };
+
+    const listener = AppUpdate.addListener('onFlexibleUpdateStateChange', async (state) => {
+      // 11 means DOWNLOADED in Play Core
+      if (state.installStatus === 11) {
+        try {
+          await AppUpdate.completeFlexibleUpdate();
+        } catch (err) {
+          console.error('Complete flexible update failed', err);
+        }
+      }
+    });
+
+    initUpdate();
+
+    return () => {
+      listener.then(l => l.remove());
+    };
+  }, []);
+
+  const handleConfirmUpdate = async () => {
+    playClick();
+    setUpdatePrompt(prev => ({ ...prev, isUpdating: true }));
+    try {
+      if (updatePrompt.immediateAllowed) {
+        await AppUpdate.performImmediateUpdate();
+        setUpdatePrompt(prev => ({ ...prev, isOpen: false, isUpdating: false }));
+      } else if (updatePrompt.flexibleAllowed) {
+        await AppUpdate.startFlexibleUpdate();
+        setUpdatePrompt(prev => ({ ...prev, isOpen: false, isUpdating: false }));
+        showToast('Downloading update in the background...', 'info');
+      } else {
+        await AppUpdate.openAppStore();
+        setUpdatePrompt(prev => ({ ...prev, isOpen: false, isUpdating: false }));
+      }
+    } catch (err) {
+      console.error('In-app update failed, opening Play Store', err);
+      try {
+        await AppUpdate.openAppStore();
+      } catch {
+        // ignore
+      }
+      setUpdatePrompt(prev => ({ ...prev, isOpen: false, isUpdating: false }));
+    }
+  };
+
   // Listen for hardware back button
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
 
     const backListener = CapApp.addListener('backButton', () => {
       // 1. If a modal is open, close it
+      if (isDailyRewardModalOpen) {
+        setDailyRewardModalOpen(false);
+        return;
+      }
       if (isAdOpen) {
         setIsAdOpen(false);
         window.history.back();
@@ -185,27 +279,19 @@ const AppContent: React.FC = () => {
     return () => {
       backListener.then(l => l.remove());
     };
-  }, [currentPage, isAdOpen, isChallengeOpen]);
+  }, [currentPage, isAdOpen, isChallengeOpen, isDailyRewardModalOpen, setDailyRewardModalOpen]);
 
   const navigateToMotto = () => {
     playClick();
     if (!user) {
-      window.location.hash = 'register';
+      setCurrentPage('register');
       return;
     }
-    if (skipMotto) {
-      window.location.hash = 'games';
-    } else {
-      window.location.hash = 'motto';
-    }
+    setCurrentPage(skipMotto ? 'games' : 'motto');
   };
 
   const handleRegistrationComplete = () => {
-    if (skipMotto) {
-      window.location.hash = 'games';
-    } else {
-      window.location.hash = 'motto';
-    }
+    setCurrentPage(skipMotto ? 'games' : 'motto');
   };
 
   const openGame = async (id: GameId) => {
@@ -216,13 +302,17 @@ const AppContent: React.FC = () => {
     const needsAd = creditsSinceAd >= 10;
     
     if (needsAd) {
-      setLastAdCredits(creditsSpent || 0);
-      await adService.showInterstitial();
+      const nextCreditsMark = creditsSpent || 0;
+      setLastAdCredits(nextCreditsMark);
+      localStorage.setItem(LAST_AD_CREDITS_KEY, String(nextCreditsMark));
+      try {
+        await adService.showInterstitial();
+      } catch {
+        // Never block opening a game if ad fails
+      }
     }
 
     setSelectedGameId(id);
-    setPendingGameId(null);
-    setGamesActiveTab('classic');
     setCurrentPage('game-detail');
     incrementGamesPlayed();
   };
@@ -263,22 +353,13 @@ const AppContent: React.FC = () => {
   const handleGlobalAccept = (gameId: GameId) => {
     setIsChallengeOpen(false);
     setSelectedGameId(gameId);
-    setGamesActiveTab('classic');
     setCurrentPage('game-detail');
     incrementGamesPlayed();
-  };
-
-  const onChallenge = (gameId: string) => {
-    setIsChallengeOpen(false);
-    setSelectedGameId(gameId as GameId);
-    setGamesActiveTab('challenge');
-    setCurrentPage('game-detail');
   };
 
   const handleSendChallenge = (gameId: GameId) => {
     setIsChallengeOpen(false);
     setSelectedGameId(gameId);
-    setGamesActiveTab('challenge');
     setCurrentPage('game-detail');
     incrementGamesPlayed();
   };
@@ -432,6 +513,17 @@ const AppContent: React.FC = () => {
       />
 
       <GlobalInvitations onAccept={handleGlobalAccept} />
+      <DailyLoginRewardModal />
+      <AppUpdateModal
+        isOpen={updatePrompt.isOpen}
+        isUpdating={updatePrompt.isUpdating}
+        onUpdate={handleConfirmUpdate}
+        onLater={() => {
+          playClick();
+          setUpdatePrompt(prev => ({ ...prev, isOpen: false }));
+        }}
+      />
+      <ToastContainer />
     </div>
   );
 };

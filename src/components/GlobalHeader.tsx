@@ -11,16 +11,20 @@ interface GlobalHeaderProps {
   onOpenSettings?: () => void;
   onOpenProfile?: () => void;
   onOpenShop?: () => void;
+  isTransparent?: boolean;
+  bgImage?: string;
+  bgColor?: string;
 }
 
 const GlobalHeader: React.FC<GlobalHeaderProps> = ({
-  showBack, onBack, showSettings, onOpenSettings, onOpenProfile, onOpenShop
+  showBack, onBack, showSettings, onOpenSettings, onOpenProfile, onOpenShop, isTransparent, bgImage, bgColor
 }) => {
-  const { user, credits, selectedAvatarIndex, lastCreditUpdate } = useAppContext();
+  const { user, credits, selectedAvatarIndex, lastCreditUpdate, creditRegenActive } = useAppContext();
   const [timeText, setTimeText] = useState('');
 
   useEffect(() => {
-    if (credits >= 15) {
+    const isRegenRunning = Boolean(creditRegenActive) || credits <= 0;
+    if (credits >= 15 || !isRegenRunning || !lastCreditUpdate) {
       setTimeText('');
       return;
     }
@@ -46,10 +50,13 @@ const GlobalHeader: React.FC<GlobalHeaderProps> = ({
     const interval = setInterval(updateTimer, 1000);
 
     return () => clearInterval(interval);
-  }, [credits, lastCreditUpdate]);
+  }, [credits, lastCreditUpdate, creditRegenActive]);
 
   return (
-    <div className="sticky top-0 z-50 bg-emerald-50/80 backdrop-blur-md px-6 py-4 flex items-center justify-between w-full">
+    <div 
+      className={`sticky top-0 z-50 px-6 py-4 flex items-center justify-between w-full ${bgColor ? bgColor : isTransparent && !bgImage ? 'bg-transparent' : !bgImage ? 'bg-emerald-50/80 backdrop-blur-md' : ''}`}
+      style={bgImage ? { backgroundImage: `url(${bgImage})`, backgroundSize: 'cover', backgroundPosition: 'center' } : {}}
+    >
       <div className="flex items-center gap-3">
         <button 
           onClick={onOpenProfile}
@@ -66,7 +73,7 @@ const GlobalHeader: React.FC<GlobalHeaderProps> = ({
           {user && (
             <button 
               onClick={onOpenProfile}
-              className="text-[11px] font-black text-slate-400 uppercase tracking-[0.2em] hover:text-emerald-500 transition-colors text-left truncate max-w-[120px] leading-none"
+              className={`text-[11px] font-black uppercase tracking-[0.2em] transition-colors text-left truncate max-w-[120px] leading-none ${isTransparent ? 'text-yellow-400 hover:text-yellow-300 drop-shadow-md' : 'text-slate-400 hover:text-emerald-500'}`}
             >
               {user.name}
             </button>
@@ -86,8 +93,8 @@ const GlobalHeader: React.FC<GlobalHeaderProps> = ({
               </button>
             )}
             {timeText && (
-              <span className="text-[9px] font-black text-red-500 ml-1 tracking-tight leading-none animate-pulse shrink-0">
-                +1 in {timeText}
+              <span className="text-[10px] font-black text-red-500 ml-1 tracking-tight leading-none animate-pulse shrink-0 tabular-nums">
+                {timeText}
               </span>
             )}
           </div>

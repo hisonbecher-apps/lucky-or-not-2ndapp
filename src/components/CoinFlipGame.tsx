@@ -24,7 +24,9 @@ const CoinFlipGame: React.FC<CoinFlipGameProps> = ({ onUseCredit, onShowAd, onPl
     findMatch, 
     makeChoice,
     coinFlipInvite,
-    setCoinFlipInvite
+    setCoinFlipInvite,
+    pendingMatchEvent,
+    clearPendingMatchEvent,
   } = useSocket();
 
   const [gameState, setGameState] = useState<GameState>('setup');
@@ -51,7 +53,7 @@ const CoinFlipGame: React.FC<CoinFlipGameProps> = ({ onUseCredit, onShowAd, onPl
       if (timeoutRef.current) clearTimeout(timeoutRef.current);
       stopCoinFlip();
     };
-  }, [stopCoinFlip]);
+  }, []);
 
   useEffect(() => {
     if (mode === 'single') {
@@ -90,8 +92,7 @@ const CoinFlipGame: React.FC<CoinFlipGameProps> = ({ onUseCredit, onShowAd, onPl
     
     const extraRotations = 5 + Math.floor(Math.random() * 5);
     const resultAngle = flipResult === 'heads' ? 0 : 180;
-    const newRotation = rotation + (extraRotations * 360) + (resultAngle - (rotation % 360));
-    setRotation(newRotation);
+    setRotation(prev => prev + (extraRotations * 360) + (resultAngle - (prev % 360)));
 
     if (timeoutRef.current) clearTimeout(timeoutRef.current);
     
@@ -138,7 +139,7 @@ const CoinFlipGame: React.FC<CoinFlipGameProps> = ({ onUseCredit, onShowAd, onPl
   useEffect(() => {
     if (!socket) return;
 
-    socket.on('match_found', (data: { gameId: string; opponent: string; isHost: boolean }) => {
+    const handleMatchFound = (data: { gameId: string; opponent: string; isHost: boolean }) => {
       setMode('multi');
       setGameId(data.gameId);
       setOpponentName(data.opponent);
@@ -147,9 +148,10 @@ const CoinFlipGame: React.FC<CoinFlipGameProps> = ({ onUseCredit, onShowAd, onPl
       setOpponentScore(0);
       setPlayerChoice(null);
       setOpponentChoice(null);
-    });
+      clearPendingMatchEvent();
+    };
 
-    socket.on('coin_flip_started', (data: { gameId: string; players: any[], turnSocketId: string, isRandom?: boolean }) => {
+    const handleCoinFlipStarted = (data: { gameId: string; players: any[], turnSocketId: string, isRandom?: boolean }) => {
       const opp = data.players.find(p => p.socketId !== socket.id);
       setMode('multi');
       setGameId(data.gameId);
@@ -162,7 +164,17 @@ const CoinFlipGame: React.FC<CoinFlipGameProps> = ({ onUseCredit, onShowAd, onPl
       setOpponentScore(0);
       setPlayerChoice(null);
       setOpponentChoice(null);
-    });
+      clearPendingMatchEvent();
+    };
+
+    if (pendingMatchEvent?.event === 'coin_flip_started') {
+      handleCoinFlipStarted(pendingMatchEvent.data);
+    } else if (pendingMatchEvent?.event === 'match_found') {
+      handleMatchFound(pendingMatchEvent.data);
+    }
+
+    socket.on('match_found', handleMatchFound);
+    socket.on('coin_flip_started', handleCoinFlipStarted);
 
     socket.on('coin_flip_result', (data: { result: Side; winnerName: string; winnerSocketId: string, nextTurnSocketId: string, choices: string[] }) => {
       // Trigger flip animation
@@ -208,9 +220,41 @@ const CoinFlipGame: React.FC<CoinFlipGameProps> = ({ onUseCredit, onShowAd, onPl
       }, 1500);
       return () => clearTimeout(timer);
     }
-  }, [gameState, mode]);
+
+    if (gameState === 'result' && mode === 'single' && roundWinner === 'opponent') {
+      const timer = setTimeout(() => {
+        stopAllGameSounds();
+        if (currentRound < totalRounds) {
+          setCurrentRound(prev => prev + 1);
+          setRoundWinner(null);
+          setIsMyTurn(false);
+          const cpuChoice: Side = Math.random() > 0.5 ? 'heads' : 'tails';
+          setOpponentChoice(cpuChoice);
+          const myChoice: Side = cpuChoice === 'heads' ? 'tails' : 'heads';
+          setPlayerChoice(myChoice);
+          const flipResult: Side = Math.random() > 0.5 ? 'heads' : 'tails';
+          triggerFlipSingle(myChoice, flipResult);
+        } else {
+          setGameState('gameover');
+          if (playerScore > opponentScore) {
+            triggerConfetti({
+              particleCount: 150,
+              spread: 70,
+              origin: { y: 0.6 },
+              colors: ['#fbbf24', '#f59e0b', '#d97706']
+            });
+            playWin();
+          } else if (playerScore < opponentScore) {
+            playLose();
+          }
+        }
+      }, 2000);
+      return () => clearTimeout(timer);
+    }
+  }, [gameState, mode, roundWinner]);
 
   const nextRound = () => {
+    if (mode === 'single' && roundWinner === 'opponent') return;
     stopAllGameSounds();
     playClick();
     
@@ -228,19 +272,7 @@ const CoinFlipGame: React.FC<CoinFlipGameProps> = ({ onUseCredit, onShowAd, onPl
       setOpponentChoice(null);
       setRoundWinner(null);
       setGameState('choosing');
-      
-      if (mode === 'single' && roundWinner === 'opponent') {
-        setIsMyTurn(false);
-        if (timeoutRef.current) clearTimeout(timeoutRef.current);
-        timeoutRef.current = setTimeout(() => {
-          const cpuChoice: Side = Math.random() > 0.5 ? 'heads' : 'tails';
-          setOpponentChoice(cpuChoice);
-          const myChoice: Side = cpuChoice === 'heads' ? 'tails' : 'heads';
-          setPlayerChoice(myChoice);
-          const flipResult: Side = Math.random() > 0.5 ? 'heads' : 'tails';
-          triggerFlipSingle(myChoice, flipResult);
-        }, 1500);
-      } else {
+      if (mode === 'single') {
         setIsMyTurn(true);
       }
     } else {
@@ -261,8 +293,13 @@ const CoinFlipGame: React.FC<CoinFlipGameProps> = ({ onUseCredit, onShowAd, onPl
 
   const resetToSetup = () => {
     playClick();
+    const wasMulti = mode === 'multi';
+    setMode('single');
+    setGameId(null);
+    setIsRandom(false);
+    setOpponentName('CPU');
     setGameState('setup');
-    if (mode === 'multi' && onPlayAgainChallenge) {
+    if (wasMulti && onPlayAgainChallenge) {
       onPlayAgainChallenge();
     }
   };
@@ -368,7 +405,12 @@ const CoinFlipGame: React.FC<CoinFlipGameProps> = ({ onUseCredit, onShowAd, onPl
         </motion.p>
         
         <button
-          onClick={() => setGameState('setup')}
+          onClick={() => {
+            setMode('single');
+            setGameId(null);
+            setIsRandom(false);
+            setGameState('setup');
+          }}
           className="mt-12 px-8 py-3 bg-slate-100 text-slate-500 rounded-full font-bold hover:bg-slate-200 transition-colors"
         >
           Cancel
@@ -388,6 +430,11 @@ const CoinFlipGame: React.FC<CoinFlipGameProps> = ({ onUseCredit, onShowAd, onPl
             <User size={16} className="text-indigo-500" />
             <span className="font-black text-slate-700">{playerScore}</span>
           </div>
+          {playerChoice && (gameState === 'flipping' || gameState === 'result') && (
+            <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-600">
+              {playerChoice}
+            </span>
+          )}
         </div>
 
         <div className="bg-amber-500 text-white px-4 py-1 rounded-full font-black text-sm shadow-sm mt-5">
@@ -400,6 +447,11 @@ const CoinFlipGame: React.FC<CoinFlipGameProps> = ({ onUseCredit, onShowAd, onPl
             <span className="font-black text-slate-700">{opponentScore}</span>
             <Bot size={16} className="text-rose-500" />
           </div>
+          {opponentChoice && (gameState === 'flipping' || gameState === 'result') && (
+            <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-600">
+              {opponentChoice}
+            </span>
+          )}
         </div>
       </div>
 
@@ -470,8 +522,10 @@ const CoinFlipGame: React.FC<CoinFlipGameProps> = ({ onUseCredit, onShowAd, onPl
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              onClick={nextRound}
-              className="absolute inset-0 z-50 flex items-center justify-center cursor-pointer"
+              onClick={mode === 'single' && roundWinner === 'opponent' ? undefined : nextRound}
+              className={`absolute inset-0 z-50 flex items-center justify-center ${
+                mode === 'single' && roundWinner === 'opponent' ? '' : 'cursor-pointer'
+              }`}
             >
               <motion.div
                 initial={{ scale: 0.8, y: 10 }}

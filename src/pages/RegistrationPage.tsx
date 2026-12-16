@@ -1,18 +1,16 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
 import { useAppContext } from '../context/AppContext';
-import { User as UserIcon, Mail, EyeOff, Eye, ArrowRight } from 'lucide-react';
+import { User as UserIcon, ArrowRight } from 'lucide-react';
 import { useDragToScroll } from '../hooks/useDragToScroll';
-import { auth } from '../lib/firebase';
-
+import { auth, db } from '../lib/firebase';
+import { collection, doc, query, where, getDocs, setDoc } from 'firebase/firestore';
 import { 
-  createUserWithEmailAndPassword, 
-  signInWithEmailAndPassword,
+  signInAnonymously,
   updateProfile,
   setPersistence,
   browserLocalPersistence,
-  browserSessionPersistence,
-  sendPasswordResetEmail
+  browserSessionPersistence
 } from 'firebase/auth';
 
 interface RegistrationPageProps {
@@ -23,123 +21,96 @@ const RegistrationPage: React.FC<RegistrationPageProps> = ({ onComplete }) => {
   const { setUser, playClick } = useAppContext();
   const scrollRef = useDragToScroll();
   const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [isLoginMode, setIsLoginMode] = useState(true);
   const [error, setError] = useState('');
-  const [message, setMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
 
-  // Pre-fill email if remembered
+  // Pre-fill name if remembered
   useEffect(() => {
-    const savedEmail = localStorage.getItem('remembered_email');
-    if (savedEmail) {
-      setEmail(savedEmail);
+    const savedName = localStorage.getItem('remembered_name');
+    if (savedName) {
+      setName(savedName);
       setRememberMe(true);
     }
   }, []);
-
-
-  const handleForgotPassword = async () => {
-    if (!email.trim() || !email.includes('@')) {
-      setError('Please enter a valid email address first.');
-      setMessage('');
-      return;
-    }
-
-    playClick();
-    setError('');
-    setMessage('');
-    setIsLoading(true);
-
-    try {
-      await sendPasswordResetEmail(auth, email);
-      setMessage('Password reset link sent to your email.');
-    } catch (err: any) {
-      console.error('Password Reset Error:', err);
-      if (err.code === 'auth/user-not-found') {
-        setError('No user found with this email.');
-      } else {
-        setError(err.message || 'An error occurred during password reset.');
-      }
-    } finally {
-      setIsLoading(false);
-    }
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isLoading) return;
     
-    if (!email.trim() || !password.trim() || (!isLoginMode && !name.trim())) {
-      setError('Please fill in all required fields');
-      setMessage('');
-      return;
-    }
-
-    if (!email.includes('@')) {
-      setError('Please enter a valid email');
-      setMessage('');
-      return;
-    }
-    
-    if (password.length < 6) {
-      setError('Password must be at least 6 characters');
-      setMessage('');
+    const trimmedName = name.trim();
+    if (!trimmedName) {
+      setError('Please enter a player name');
       return;
     }
 
     playClick();
     setError('');
-    setMessage('');
+
+    if (import.meta.env.VITE_WEB_DEMO === 'true') {
+      if (rememberMe) {
+        localStorage.setItem('remembered_name', trimmedName);
+      } else {
+        localStorage.removeItem('remembered_name');
+      }
+      setUser({ name: trimmedName, email: '' });
+      onComplete();
+      return;
+    }
+
     setIsLoading(true);
 
     try {
-      // Set persistence based on Remember Me
+      // Set persistence based on Remember Me before authenticating
       await setPersistence(auth, rememberMe ? browserLocalPersistence : browserSessionPersistence);
 
-      if (isLoginMode) {
-        const userCredential = await signInWithEmailAndPassword(auth, email, password);
-        
-        // Handle Remember Me for email
-        if (rememberMe) {
-          localStorage.setItem('remembered_email', email);
-        } else {
-          localStorage.removeItem('remembered_email');
-        }
+      // Authenticate anonymously first so Firestore rules (request.auth != null) allow querying public_profiles
+      const firebaseUser = auth.currentUser || (await signInAnonymously(auth)).user;
 
-        setUser({ name: userCredential.user.displayName || 'Player', email });
-        onComplete();
-      } else {
-        const userCredential = await createUserWithEmailAndPassword(auth, email, password);
-        
-        // Update profile with the name entered
-        await updateProfile(userCredential.user, { displayName: name });
+      // Check if name is already taken in public_profiles (ignoring own uid if re-trying)
+      const profilesRef = collection(db, 'public_profiles');
+      const q = query(profilesRef, where('name', '==', trimmedName));
+      const querySnapshot = await getDocs(q);
+      const takenByOther = querySnapshot.docs.some(d => d.id !== firebaseUser.uid);
 
-        // Handle Remember Me for email
-        if (rememberMe) {
-          localStorage.setItem('remembered_email', email);
-        } else {
-          localStorage.removeItem('remembered_email');
-        }
-
-        setUser({ name, email });
-        onComplete();
+      if (takenByOther) {
+        setError('This name is already taken. Please choose another one.');
+        setIsLoading(false);
+        return;
       }
+
+      // Update Firebase Auth profile with the chosen player name
+      await updateProfile(firebaseUser, { displayName: trimmedName });
+
+      // Publish minimal public profile for matchmaking & challenges
+      await setDoc(
+        doc(db, 'public_profiles', firebaseUser.uid),
+        { name: trimmedName, avatarIndex: 0, updatedAt: Date.now() },
+        { merge: true }
+      );
+
+      // Ensure private user document has the player name recorded
+      await setDoc(
+        doc(db, 'users', firebaseUser.uid),
+        { name: trimmedName },
+        { merge: true }
+      );
+
+      // Handle Remember Me for name
+      if (rememberMe) {
+        localStorage.setItem('remembered_name', trimmedName);
+      } else {
+        localStorage.removeItem('remembered_name');
+      }
+
+      setUser({ name: trimmedName, email: '' });
+      onComplete();
     } catch (err: any) {
       console.error('Auth Error:', err);
-      if (err.code === 'auth/email-already-in-use') {
-        setError('This email is already in use. Please log in instead.');
-      } else if (err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password') {
-        setError('Invalid email or password.');
-      } else if (err.code === 'auth/operation-not-allowed') {
-        setError('Email/Password sign-in is not enabled in Firebase Console. Please enable it.');
-      } else if (err.code === 'auth/network-request-failed') {
+      if (err.code === 'auth/network-request-failed') {
         setError('Network error. Please check your connection.');
       } else {
-        setError(err.message || 'An authentication error occurred');
+        setError(err.message || 'An error occurred');
       }
     } finally {
       setIsLoading(false);
@@ -165,71 +136,21 @@ const RegistrationPage: React.FC<RegistrationPageProps> = ({ onComplete }) => {
         </p>
       </div>
 
-      <form onSubmit={handleSubmit} className={`flex flex-col gap-4 ${isLoading ? 'opacity-70 pointer-events-none' : ''}`}>
-        {/* Only show Name field if registering */}
-        {!isLoginMode && (
-          <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-bold text-slate-400 uppercase tracking-widest ml-1">Player Name</label>
-            <div className="relative">
-              <UserIcon className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
-              <input
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Enter your name"
-                disabled={isLoading}
-                className="w-full bg-white border border-slate-100 rounded-2xl py-4 pl-12 pr-4 font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all"
-              />
-            </div>
-          </div>
-        )}
-
+      <form onSubmit={handleSubmit} className={`flex flex-col gap-6 ${isLoading ? 'opacity-70 pointer-events-none' : ''}`}>
+        
         <div className="flex flex-col gap-1.5">
-          <label className="text-xs font-bold text-slate-400 uppercase tracking-widest ml-1">Email Address</label>
+          <label className="text-xs font-bold text-slate-400 uppercase tracking-widest ml-1">Player Name</label>
           <div className="relative">
-            <Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
+            <UserIcon className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
             <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="Enter your email"
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Enter your name"
               disabled={isLoading}
               className="w-full bg-white border border-slate-100 rounded-2xl py-4 pl-12 pr-4 font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all"
             />
           </div>
-        </div>
-
-        <div className="flex flex-col gap-1.5">
-          <label className="text-xs font-bold text-slate-400 uppercase tracking-widest ml-1">Password</label>
-          <div className="relative">
-            <input
-              type={showPassword ? "text" : "password"}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Enter your password"
-              disabled={isLoading}
-              className="w-full bg-white border border-slate-100 rounded-2xl py-4 pl-4 pr-12 font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all"
-            />
-            <button
-              type="button"
-              onClick={() => setShowPassword(!showPassword)}
-              className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-emerald-500 transition-colors"
-            >
-              {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
-            </button>
-          </div>
-          {isLoginMode && (
-            <div className="flex justify-end mt-1">
-              <button
-                type="button"
-                disabled={isLoading}
-                onClick={handleForgotPassword}
-                className="text-xs font-bold text-slate-400 hover:text-emerald-500 transition-colors disabled:text-slate-300"
-              >
-                Forgot Password?
-              </button>
-            </div>
-          )}
         </div>
 
         <div className="flex items-center gap-2 ml-1">
@@ -243,7 +164,7 @@ const RegistrationPage: React.FC<RegistrationPageProps> = ({ onComplete }) => {
             <div className={`w-10 h-5 rounded-full transition-colors ${rememberMe ? 'bg-emerald-500' : 'bg-slate-200'}`}>
               <div className={`absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full transition-transform ${rememberMe ? 'translate-x-5' : 'translate-x-0'} shadow-sm`}></div>
             </div>
-            <span className="ml-3 text-sm font-bold text-slate-500 group-hover:text-slate-700 transition-colors">Beni Tanı</span>
+            <span className="ml-3 text-sm font-bold text-slate-500 group-hover:text-slate-700 transition-colors">Remember Me</span>
           </label>
         </div>
 
@@ -256,49 +177,23 @@ const RegistrationPage: React.FC<RegistrationPageProps> = ({ onComplete }) => {
             {error}
           </motion.p>
         )}
-        
-        {message && (
-          <motion.p 
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="text-emerald-500 text-sm font-bold text-center bg-emerald-50 p-3 rounded-xl border border-emerald-100"
-          >
-            {message}
-          </motion.p>
-        )}
 
         <button
           type="submit"
           disabled={isLoading}
-          className="mt-6 w-full bg-emerald-500 text-white py-5 rounded-3xl font-black text-lg shadow-xl shadow-emerald-500/20 hover:bg-emerald-600 transition-all flex items-center justify-center gap-2 group active:scale-95 disabled:bg-slate-300 disabled:shadow-none"
+          className="mt-2 w-full bg-emerald-500 text-white py-5 rounded-3xl font-black text-lg shadow-xl shadow-emerald-500/20 hover:bg-emerald-600 transition-all flex items-center justify-center gap-2 group active:scale-95 disabled:bg-slate-300 disabled:shadow-none"
         >
           {isLoading ? (
             <div className="w-6 h-6 border-4 border-white/30 border-t-white rounded-full animate-spin"></div>
           ) : (
             <>
-              {isLoginMode ? 'Login' : 'Get Started'}
+              Get Started
               <ArrowRight className="group-hover:translate-x-1 transition-transform" size={20} />
             </>
           )}
         </button>
 
-        <div className="flex justify-center mt-2">
-          <button
-            type="button"
-            disabled={isLoading}
-            onClick={() => {
-              setIsLoginMode(!isLoginMode);
-              setError('');
-              setMessage('');
-            }}
-            className="text-sm font-bold text-emerald-600 hover:text-emerald-700 transition-colors disabled:text-slate-400"
-          >
-            {isLoginMode ? "Don't have an account? Sign Up" : 'Already have an account? Login'}
-          </button>
-        </div>
-
       </form>
-
 
       <p className="mt-auto text-center text-slate-400 text-xs font-medium">
         By continuing, you agree to our Terms of Service and Privacy Policy.
@@ -308,3 +203,4 @@ const RegistrationPage: React.FC<RegistrationPageProps> = ({ onComplete }) => {
 };
 
 export default RegistrationPage;
+

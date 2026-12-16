@@ -84,16 +84,16 @@ const ShareResult: React.FC<ShareResultProps> = ({ elementId = 'app-root', gameN
     <button
       onClick={handleShare}
       disabled={isSharing}
-      className="flex items-center justify-center gap-2 w-full py-2.5 bg-slate-100 text-slate-600 rounded-xl font-bold text-sm hover:bg-slate-200 transition-all active:scale-95 disabled:opacity-50"
+      className="flex items-center justify-center gap-2 w-full py-2.5 px-4 bg-emerald-500 text-white rounded-full font-bold text-sm shadow-md shadow-emerald-500/20 hover:bg-emerald-600 transition-all active:scale-95 disabled:opacity-50"
     >
       {isSharing ? (
-        <Loader2 size={18} className="animate-spin" />
+        <Loader2 size={16} className="animate-spin" />
       ) : copied ? (
-        <Check size={18} className="text-emerald-500" />
+        <Check size={16} />
       ) : (
-        <Share2 size={18} />
+        <Share2 size={16} />
       )}
-      {isSharing ? 'Capturing...' : copied ? 'Downloaded!' : 'Share Result'}
+      {isSharing ? 'Capturing...' : copied ? 'Downloaded!' : 'Share'}
     </button>
   );
 };

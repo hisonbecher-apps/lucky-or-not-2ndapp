@@ -25,7 +25,6 @@ class AdService {
         // requestTrackingAuthorization is removed as it's not in AdMobInitializationOptions
       });
       this.isInitialized = true;
-      console.log('AdMob Initialized');
     } catch (error) {
       console.error('AdMob initialization failed', error);
     }
@@ -46,7 +45,6 @@ class AdService {
 
     try {
       await AdMob.showBanner(options);
-      console.log('Banner Ad showing');
     } catch (error) {
       console.error('Failed to show banner ad', error);
     }
@@ -63,7 +61,6 @@ class AdService {
 
   async showInterstitial() {
     if (!Capacitor.isNativePlatform()) {
-      console.log('Simulating Interstitial Ad on Web');
       return;
     }
 
@@ -77,7 +74,6 @@ class AdService {
     try {
       await AdMob.prepareInterstitial(options);
       await AdMob.showInterstitial();
-      console.log('Interstitial Ad showing');
     } catch (error) {
       console.error('Failed to show interstitial ad', error);
     }
@@ -99,7 +95,6 @@ class AdService {
     try {
       await AdMob.prepareRewardVideoAd(options);
       const reward = await AdMob.showRewardVideoAd();
-      console.log('Rewarded Ad watched', reward);
       return reward;
     } catch (error) {
       console.error('Failed to show rewarded ad', error);

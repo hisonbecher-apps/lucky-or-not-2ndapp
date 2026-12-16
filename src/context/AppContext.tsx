@@ -1,12 +1,43 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
-import { AppState, MOTTOS } from '../types';
+import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import { AppState, MOTTOS, GAMES, GameId } from '../types';
 import { soundService } from '../services/soundService';
+import { hapticsService } from '../services/hapticsService';
 import { auth, db } from '../lib/firebase';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
-import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { App as CapacitorApp } from '@capacitor/app';
+import { getLocalDateKey } from '../utils/date';
+
+export type ToastType = 'success' | 'error' | 'info' | 'streak';
+
+export interface ToastItem {
+  id: number;
+  message: string;
+  type: ToastType;
+}
+
+// Stable module-level audio + haptics callbacks (never change identity across renders!)
+const playWheelSpin = () => soundService.playWheelSpin();
+const stopWheelSpin = () => soundService.stopWheelSpin();
+const playBottleSpin = () => soundService.playBottleSpin();
+const stopBottleSpin = () => soundService.stopBottleSpin();
+const playBottleResult = () => { soundService.playBottleResult(); hapticsService.light(); };
+const playCoinFlip = () => { soundService.playCoinFlip(); hapticsService.light(); };
+const stopCoinFlip = () => soundService.stopCoinFlip();
+const playCookieBreak = () => { soundService.playCookieBreak(); hapticsService.medium(); };
+const playClick = () => { soundService.playClick(); hapticsService.light(); };
+const playWin = () => { soundService.playWin(); hapticsService.success(); };
+const playLose = () => { soundService.playLose(); hapticsService.error(); };
+const playJackpot = () => { soundService.playJackpot(); hapticsService.success(); };
+const playMusic = () => soundService.playMusic();
+const playRpsRound = () => soundService.playRpsRound();
+const stopRpsRound = () => soundService.stopRpsRound();
+const stopAllGameSounds = () => soundService.stopAllGameSounds();
 
 interface AppContextType extends AppState {
+  toasts: ToastItem[];
+  showToast: (message: string, type?: ToastType) => void;
+  dismissToast: (id: number) => void;
   setCredits: (credits: number) => void;
   useCredit: () => boolean;
   addCredits: (amount: number) => void;
@@ -42,7 +73,28 @@ interface AppContextType extends AppState {
   playRpsRound: () => void;
   stopRpsRound: () => void;
   stopAllGameSounds: () => void;
+  setGameOrder: (order: GameId[]) => void;
+  getDailyPlays: (gameId: GameId) => number;
+  incrementDailyPlays: (gameId: GameId) => void;
+  canClaimDailyReward: boolean;
+  nextRewardDay: number;
+  nextRewardCredits: number;
+  isDailyRewardModalOpen: boolean;
+  setDailyRewardModalOpen: (open: boolean) => void;
+  claimDailyReward: () => { streak: number; credits: number } | null;
 }
+
+export const DAILY_REWARD_SCHEDULE = [
+  { day: 1, credits: 1 },
+  { day: 2, credits: 1 },
+  { day: 3, credits: 2 },
+  { day: 4, credits: 2 },
+  { day: 5, credits: 2 },
+  { day: 6, credits: 2 },
+  { day: 7, credits: 3 },
+];
+
+export const getDailyRewardCredits = (day: number) => (day >= 7 ? 3 : day >= 3 ? 2 : 1);
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
@@ -50,61 +102,70 @@ const STORAGE_KEY = 'lucky_or_not_state';
 const MAX_CREDITS = 15;
 const REGEN_TIME = 30 * 60 * 1000; // 30 minutes in ms
 
-export const SYSTEM_PLAYERS = [
-  { id: 'bot_Blondie8', name: 'Blondie8', isOnline: true, avatarColor: 'bg-blue-500' },
-  { id: 'bot_Mydoe8', name: 'Mydoe8', isOnline: true, avatarColor: 'bg-pink-500' },
-  { id: 'bot_Ziverov8', name: 'Ziverov8', isOnline: false, avatarColor: 'bg-purple-500' },
-  { id: 'bot_Matalay8', name: 'Matalay8', isOnline: true, avatarColor: 'bg-green-500' },
-  { id: 'bot_Diamond8', name: 'Diamond8', isOnline: false, avatarColor: 'bg-amber-500' },
-  { id: 'bot_Huson8', name: 'Huson8', isOnline: true, avatarColor: 'bg-rose-500' },
-  { id: 'bot_Hison8', name: 'Hison8', isOnline: false, avatarColor: 'bg-cyan-500' },
-  { id: 'bot_Angel8', name: 'Angel8', isOnline: true, avatarColor: 'bg-indigo-500' },
-  { id: 'bot_Maniac8', name: 'Maniac8', isOnline: false, avatarColor: 'bg-teal-500' },
-  { id: 'bot_Engineer8', name: 'Engineer8', isOnline: true, avatarColor: 'bg-fuchsia-500' },
-  { id: 'bot_Nadir8', name: 'Nadir8', isOnline: true, avatarColor: 'bg-orange-500' },
-  { id: 'bot_Yakup8', name: 'Yakup8', isOnline: false, avatarColor: 'bg-emerald-500' },
-  { id: 'bot_mehmet8', name: 'mehmet8', isOnline: true, avatarColor: 'bg-red-500' },
-  { id: 'bot_ahmet8', name: 'ahmet8', isOnline: false, avatarColor: 'bg-sky-500' },
-  { id: 'bot_H_Efe8', name: 'H_Efe8', isOnline: true, avatarColor: 'bg-violet-500' },
-  { id: 'bot_Azra8', name: 'Azra8', isOnline: false, avatarColor: 'bg-lime-500' },
-  { id: 'bot_Elif8', name: 'Elif8', isOnline: true, avatarColor: 'bg-pink-400' },
-  { id: 'bot_Beyza8', name: 'Beyza8', isOnline: false, avatarColor: 'bg-yellow-500' },
-  { id: 'bot_Busra8', name: 'Busra8', isOnline: true, avatarColor: 'bg-indigo-400' }
-];
+const filterRealFriends = (list: any): AppState['friends'] => {
+  if (!Array.isArray(list)) return [];
+  return list.filter((f: any) => f && !String(f.id || '').startsWith('bot_'));
+};
 
-const DEFAULT_BOTS = SYSTEM_PLAYERS.slice(0, 5);
+const MOTTO_SKIP_DURATION_MS = 24 * 60 * 60 * 1000;
+
+const isSkipMottoActive = (skipMotto?: boolean, skipMottoUntil?: number, lastMottoUpdate?: number) => {
+  if (!skipMotto) return false;
+  if (skipMottoUntil && skipMottoUntil > 0) {
+    return Date.now() < skipMottoUntil;
+  }
+  // Legacy preference saved without a timestamp expires once the day changes
+  if (lastMottoUpdate && lastMottoUpdate > 0) {
+    return new Date().toDateString() === new Date(lastMottoUpdate).toDateString();
+  }
+  return false;
+};
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [state, setState] = useState<AppState>(() => {
     const saved = localStorage.getItem(STORAGE_KEY);
     const defaults: AppState = {
       credits: 15,
-      lastCreditUpdate: Date.now(),
+      lastCreditUpdate: 0,
+      creditRegenActive: false,
       lastMottoUpdate: 0,
       selectedMottoIndex: 0,
       skipMotto: false,
+      skipMottoUntil: 0,
       soundEnabled: true,
       musicEnabled: true,
-      soundVolume: 0.4,
-      musicVolume: 0.25,
+      soundVolume: 0.33,
+      musicVolume: 0.33,
       lastLuckyImageUpdate: 0,
       selectedLuckyImageIndex: null,
       luckyImageHistory: [],
+      luckyImageHistoryDates: [],
       user: null,
       selectedAvatarIndex: 0,
       luckHistory: {},
+      gameStats: {},
+      loginStreak: 0,
+      lastStreakDate: '',
       seenFortuneIndices: [],
       gamesPlayed: 0,
       creditsSpent: 0,
-      friends: DEFAULT_BOTS,
+      friends: [],
+      gameOrder: GAMES.map(g => g.id),
+      dailyPlays: {},
     };
 
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
-        // Maintain default bots only if friends list doesn't exist at all
-        const mergedFriends = (parsed.friends !== undefined && parsed.friends !== null) ? parsed.friends : DEFAULT_BOTS;
-        return { ...defaults, ...parsed, friends: mergedFriends };
+        const mergedFriends = filterRealFriends(parsed.friends);
+        const activeSkipMotto = isSkipMottoActive(parsed.skipMotto, parsed.skipMottoUntil, parsed.lastMottoUpdate);
+        return {
+          ...defaults,
+          ...parsed,
+          friends: mergedFriends,
+          skipMotto: activeSkipMotto,
+          skipMottoUntil: activeSkipMotto ? (parsed.skipMottoUntil || 0) : 0,
+        };
       } catch (e) {
         return defaults;
       }
@@ -113,63 +174,99 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   });
 
   const [isInitialLoad, setIsInitialLoad] = useState(true);
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const [isDailyRewardModalOpen, setDailyRewardModalOpen] = useState(false);
+
+  const dismissToast = useCallback((id: number) => {
+    setToasts(prev => prev.filter(t => t.id !== id));
+  }, []);
+
+  const showToast = useCallback((message: string, type: ToastType = 'info') => {
+    const id = Date.now() + Math.floor(Math.random() * 1000);
+    setToasts(prev => [...prev.slice(-2), { id, message, type }]);
+    setTimeout(() => {
+      setToasts(prev => prev.filter(t => t.id !== id));
+    }, 3400);
+  }, []);
 
   // Auth & Firestore Sync
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
-      if (firebaseUser) {
-        // User logged in
+      if (firebaseUser && firebaseUser.displayName) {
+        // User logged in with completed registration
         try {
           const userDocRef = doc(db, 'users', firebaseUser.uid);
           const userDoc = await getDoc(userDocRef);
 
           const userData = {
-            name: firebaseUser.displayName || 'Lucky Player',
+            name: firebaseUser.displayName,
             email: firebaseUser.email || ''
           };
+
+          let resolvedAvatarIndex = 0;
 
           if (userDoc.exists()) {
             // Sync from cloud to local
             const cloudData = userDoc.data();
-            const mergedFriends = (cloudData.friends !== undefined && cloudData.friends !== null) ? cloudData.friends : DEFAULT_BOTS;
-            
-            setState(prev => ({
-              ...prev,
-              ...cloudData,
-              friends: mergedFriends,
-              user: userData // Always use latest auth info
-            }));
+            const mergedFriends = filterRealFriends(cloudData.friends);
+            resolvedAvatarIndex = cloudData.selectedAvatarIndex || 0;
+
+            setState(prev => {
+              const activeSkipMotto = isSkipMottoActive(
+                cloudData.skipMotto ?? prev.skipMotto,
+                cloudData.skipMottoUntil ?? prev.skipMottoUntil,
+                cloudData.lastMottoUpdate ?? prev.lastMottoUpdate
+              );
+              return {
+                ...prev,
+                ...cloudData,
+                skipMotto: activeSkipMotto,
+                skipMottoUntil: activeSkipMotto ? (cloudData.skipMottoUntil ?? prev.skipMottoUntil ?? 0) : 0,
+                friends: mergedFriends,
+                user: userData // Always use latest auth info
+              };
+            });
           } else {
             // First time login - START FRESH
             const freshData = {
+              name: userData.name,
               credits: 15,
-              lastCreditUpdate: Date.now(),
+              lastCreditUpdate: 0,
+              creditRegenActive: false,
               lastLuckyImageUpdate: 0,
               selectedLuckyImageIndex: null,
               luckyImageHistory: [],
+              luckyImageHistoryDates: [],
               luckHistory: {},
               seenFortuneIndices: [],
               gamesPlayed: 0,
               creditsSpent: 0,
-              friends: DEFAULT_BOTS,
+              friends: [],
               selectedAvatarIndex: 0
             };
-            
-            await setDoc(userDocRef, freshData);
+
+            await setDoc(userDocRef, freshData, { merge: true });
             setState(prev => ({ ...prev, ...freshData, user: userData }));
           }
+
+          // Keep minimal public profile in sync for challenges & username checks
+          setDoc(
+            doc(db, 'public_profiles', firebaseUser.uid),
+            { name: userData.name, avatarIndex: resolvedAvatarIndex, updatedAt: Date.now() },
+            { merge: true }
+          ).catch(err => console.error("Public profile sync error:", err));
         } catch (error) {
           console.error("Firestore sync error on login:", error);
           // Still set user so they can play even if Firestore fails
-          setState(prev => ({ 
-            ...prev, 
+          setState(prev => ({
+            ...prev,
             user: {
               name: firebaseUser.displayName || 'Lucky Player',
               email: firebaseUser.email || ''
-            } 
+            }
           }));
         }
-      } else {
+      } else if (!firebaseUser) {
         // User logged out
         setState(prev => ({ ...prev, user: null }));
       }
@@ -183,37 +280,100 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {
     const timer = setTimeout(async () => {
       const firebaseUser = auth.currentUser;
-      if (firebaseUser && !isInitialLoad) {
+      if (firebaseUser && !isInitialLoad && state.user) {
         const userDocRef = doc(db, 'users', firebaseUser.uid);
-        await updateDoc(userDocRef, {
+        await setDoc(userDocRef, {
+          name: state.user.name,
           credits: state.credits,
           lastCreditUpdate: state.lastCreditUpdate,
+          creditRegenActive: !!state.creditRegenActive,
           lastLuckyImageUpdate: state.lastLuckyImageUpdate,
           selectedLuckyImageIndex: state.selectedLuckyImageIndex,
           luckyImageHistory: state.luckyImageHistory || [],
+          luckyImageHistoryDates: state.luckyImageHistoryDates || [],
           gamesPlayed: state.gamesPlayed,
           creditsSpent: state.creditsSpent || 0,
           friends: state.friends || [],
           selectedAvatarIndex: state.selectedAvatarIndex || 0,
           luckHistory: state.luckHistory || {},
+          gameStats: state.gameStats || {},
+          loginStreak: state.loginStreak || 0,
+          lastStreakDate: state.lastStreakDate || '',
           seenFortuneIndices: state.seenFortuneIndices || []
-        }).catch(err => console.error("Firestore sync error:", err));
+        }, { merge: true }).catch(err => console.error("Firestore sync error:", err));
+
+        await setDoc(doc(db, 'public_profiles', firebaseUser.uid), {
+          name: state.user.name,
+          avatarIndex: state.selectedAvatarIndex || 0,
+          updatedAt: Date.now(),
+        }, { merge: true }).catch(err => console.error("Public profile sync error:", err));
       }
     }, 2000); // 2 seconds debounce
 
     return () => clearTimeout(timer);
   }, [
-    state.credits, state.lastCreditUpdate, 
+    state.user, state.credits, state.lastCreditUpdate, state.creditRegenActive,
     state.gamesPlayed, state.creditsSpent, state.selectedAvatarIndex, state.luckHistory,
-    state.selectedLuckyImageIndex, state.lastLuckyImageUpdate, state.seenFortuneIndices,
-    state.friends
+    state.gameStats, state.loginStreak, state.lastStreakDate,
+    state.selectedLuckyImageIndex, state.lastLuckyImageUpdate, state.luckyImageHistory,
+    state.luckyImageHistoryDates, state.seenFortuneIndices, state.friends
   ]);
 
   // Persist state
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     soundService.setPreferences(state.soundEnabled, state.musicEnabled, state.soundVolume, state.musicVolume);
+    hapticsService.setEnabled(state.soundEnabled);
   }, [state]);
+
+  // Daily Login Streak & Claimable Bonus Credits
+  const nowForStreak = new Date();
+  const todayStreakKey = getLocalDateKey(nowForStreak);
+  const yesterdayForStreak = new Date(nowForStreak);
+  yesterdayForStreak.setDate(nowForStreak.getDate() - 1);
+  const yesterdayStreakKey = getLocalDateKey(yesterdayForStreak);
+
+  const canClaimDailyReward = !isInitialLoad && !!state.user && state.lastStreakDate !== todayStreakKey;
+  const isConsecutiveStreak = state.lastStreakDate === yesterdayStreakKey;
+  const nextRewardDay = canClaimDailyReward
+    ? (isConsecutiveStreak ? (state.loginStreak || 0) + 1 : 1)
+    : (state.loginStreak || 1);
+  const nextRewardCredits = getDailyRewardCredits(nextRewardDay);
+
+  const claimDailyReward = useCallback(() => {
+    const now = new Date();
+    const todayStr = getLocalDateKey(now);
+    if (!state.user || state.lastStreakDate === todayStr) return null;
+
+    const yesterday = new Date(now);
+    yesterday.setDate(now.getDate() - 1);
+    const yesterdayStr = getLocalDateKey(yesterday);
+
+    const isConsecutive = state.lastStreakDate === yesterdayStr;
+    const nextStreak = isConsecutive ? (state.loginStreak || 0) + 1 : 1;
+    const bonusCredits = getDailyRewardCredits(nextStreak);
+
+    setState(prev => {
+      const nextCredits = prev.credits + bonusCredits;
+      const reachedMax = nextCredits >= MAX_CREDITS;
+      return {
+        ...prev,
+        loginStreak: nextStreak,
+        lastStreakDate: todayStr,
+        credits: nextCredits,
+        creditRegenActive: reachedMax ? false : !!prev.creditRegenActive,
+        lastCreditUpdate: reachedMax ? 0 : prev.lastCreditUpdate,
+      };
+    });
+
+    if (nextStreak >= 7) {
+      playJackpot();
+    } else {
+      playWin();
+    }
+
+    return { streak: nextStreak, credits: bonusCredits };
+  }, [state.user, state.lastStreakDate, state.loginStreak]);
 
   // Handle App Background/Foreground state
   useEffect(() => {
@@ -233,52 +393,92 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
   }, [state.musicEnabled]);
 
-  // Credit regeneration
+  // Credit regeneration (starts only after credits hit 0, then refills up to MAX_CREDITS)
   useEffect(() => {
-    const interval = setInterval(() => {
+    const isRegenRunning = Boolean(state.creditRegenActive) || state.credits <= 0;
+    if (!isRegenRunning || state.credits >= MAX_CREDITS) return;
+
+    // Ensure timestamp is initialized if user loaded at 0 credits without one
+    if (!state.lastCreditUpdate) {
+      setState(prev => ({
+        ...prev,
+        creditRegenActive: true,
+        lastCreditUpdate: Date.now(),
+      }));
+      return;
+    }
+
+    const checkRegen = () => {
       const now = Date.now();
       const timePassed = now - state.lastCreditUpdate;
-      
+
       if (timePassed >= REGEN_TIME && state.credits < MAX_CREDITS) {
         const creditsToAdd = Math.floor(timePassed / REGEN_TIME);
         const newCredits = Math.min(MAX_CREDITS, state.credits + creditsToAdd);
-        const newLastUpdate = state.lastCreditUpdate + (creditsToAdd * REGEN_TIME);
-        
+        const reachedMax = newCredits >= MAX_CREDITS;
+        const newLastUpdate = reachedMax ? 0 : state.lastCreditUpdate + creditsToAdd * REGEN_TIME;
+
         setState(prev => ({
           ...prev,
           credits: newCredits,
-          lastCreditUpdate: newLastUpdate
+          lastCreditUpdate: newLastUpdate,
+          creditRegenActive: !reachedMax,
         }));
       }
-    }, 10000);
+    };
 
+    checkRegen();
+    const interval = setInterval(checkRegen, 10000);
     return () => clearInterval(interval);
-  }, [state.credits, state.lastCreditUpdate]);
+  }, [state.credits, state.lastCreditUpdate, state.creditRegenActive]);
 
   const refreshMotto = () => {
     const now = Date.now();
-    const isSameDay = state.lastMottoUpdate > 0 && new Date(now).toDateString() === new Date(state.lastMottoUpdate).toDateString();
-    
-    if (!isSameDay) {
-      setState(prev => ({
+    setState(prev => {
+      const isSameDay = prev.lastMottoUpdate > 0 && new Date(now).toDateString() === new Date(prev.lastMottoUpdate).toDateString();
+      const activeSkip = isSkipMottoActive(prev.skipMotto, prev.skipMottoUntil, prev.lastMottoUpdate);
+
+      if (isSameDay && activeSkip === prev.skipMotto) {
+        return prev;
+      }
+
+      return {
         ...prev,
-        selectedMottoIndex: Math.floor(Math.random() * MOTTOS.length),
-        lastMottoUpdate: now
-      }));
-    }
+        selectedMottoIndex: isSameDay ? prev.selectedMottoIndex : Math.floor(Math.random() * MOTTOS.length),
+        lastMottoUpdate: isSameDay ? prev.lastMottoUpdate : now,
+        skipMotto: activeSkip,
+        skipMottoUntil: activeSkip ? (prev.skipMottoUntil || 0) : 0,
+      };
+    });
   };
 
-  const setCredits = (credits: number) => setState(prev => ({ ...prev, credits }));
+  const setCredits = (credits: number) =>
+    setState(prev => ({
+      ...prev,
+      credits,
+      creditRegenActive:
+        credits <= 0 ? true : credits >= MAX_CREDITS ? false : !!prev.creditRegenActive,
+      lastCreditUpdate:
+        credits <= 0
+          ? (prev.creditRegenActive && prev.lastCreditUpdate ? prev.lastCreditUpdate : Date.now())
+          : credits >= MAX_CREDITS
+          ? 0
+          : prev.lastCreditUpdate,
+    }));
   
   const useCredit = () => {
     if (state.credits > 0) {
       setState(prev => {
-        const isFromMax = prev.credits === MAX_CREDITS;
+        const nextCredits = prev.credits - 1;
+        const justHitZero = nextCredits === 0;
+        const nextRegenActive = justHitZero ? true : !!prev.creditRegenActive;
         return { 
           ...prev, 
-          credits: prev.credits - 1,
+          credits: nextCredits,
           creditsSpent: (prev.creditsSpent || 0) + 1,
-          lastCreditUpdate: isFromMax ? Date.now() : prev.lastCreditUpdate
+          creditRegenActive: nextRegenActive,
+          // Start credit regeneration timer only once credits reach 0
+          lastCreditUpdate: justHitZero && !prev.creditRegenActive ? Date.now() : prev.lastCreditUpdate
         };
       });
       return true;
@@ -287,24 +487,40 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const addCredits = (amount: number) => {
-    setState(prev => ({ ...prev, credits: prev.credits + amount }));
+    setState(prev => {
+      const nextCredits = prev.credits + amount;
+      const reachedMax = nextCredits >= MAX_CREDITS;
+      return {
+        ...prev,
+        credits: nextCredits,
+        creditRegenActive: reachedMax ? false : !!prev.creditRegenActive,
+        lastCreditUpdate: reachedMax ? 0 : prev.lastCreditUpdate,
+      };
+    });
   };
 
-  const setSkipMotto = (skip: boolean) => setState(prev => ({ ...prev, skipMotto: skip }));
+  const setSkipMotto = (skip: boolean) => setState(prev => ({
+    ...prev,
+    skipMotto: skip,
+    skipMottoUntil: skip ? Date.now() + MOTTO_SKIP_DURATION_MS : 0,
+  }));
   const setSoundEnabled = (enabled: boolean) => setState(prev => ({ ...prev, soundEnabled: enabled }));
   const setMusicEnabled = (enabled: boolean) => setState(prev => ({ ...prev, musicEnabled: enabled }));
   const setSoundVolume = (volume: number) => setState(prev => ({ ...prev, soundVolume: volume }));
   const setMusicVolume = (volume: number) => setState(prev => ({ ...prev, musicVolume: volume }));
-  const resetMottoPreference = () => setState(prev => ({ ...prev, skipMotto: false, lastMottoUpdate: 0 }));
+  const resetMottoPreference = () => setState(prev => ({ ...prev, skipMotto: false, skipMottoUntil: 0, lastMottoUpdate: 0 }));
 
   const setLuckyImageIndex = (index: number) => {
+    const today = getLocalDateKey();
     setState(prev => {
       const newHistory = [index, ...(prev.luckyImageHistory || [])].slice(0, 5);
+      const newHistoryDates = [today, ...(prev.luckyImageHistoryDates || [])].slice(0, 5);
       return {
         ...prev,
         selectedLuckyImageIndex: index,
         lastLuckyImageUpdate: Date.now(),
-        luckyImageHistory: newHistory
+        luckyImageHistory: newHistory,
+        luckyImageHistoryDates: newHistoryDates,
       };
     });
   };
@@ -324,15 +540,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const recordGameResult = (isWin: boolean, gameId: string) => {
     if (gameId === 'cookies') return;
-    const today = new Date().toISOString().split('T')[0];
+    const today = getLocalDateKey();
     setState(prev => {
       const history = { ...prev.luckHistory };
       const todayStats = history[today] || { wins: 0, total: 0 };
       history[today] = {
-          wins: todayStats.wins + (isWin ? 1 : 0),
-          total: todayStats.total + 1
+        wins: todayStats.wins + (isWin ? 1 : 0),
+        total: todayStats.total + 1,
       };
-      return { ...prev, luckHistory: history };
+      const nextGameStats = { ...(prev.gameStats || {}) };
+      const prevGame = nextGameStats[gameId] || { wins: 0, total: 0 };
+      nextGameStats[gameId] = {
+        wins: prevGame.wins + (isWin ? 1 : 0),
+        total: prevGame.total + 1,
+      };
+      return { ...prev, luckHistory: history, gameStats: nextGameStats };
     });
   };
 
@@ -374,26 +596,40 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }));
   };
 
-  const playWheelSpin = () => soundService.playWheelSpin();
-  const stopWheelSpin = () => soundService.stopWheelSpin();
-  const playBottleSpin = () => soundService.playBottleSpin();
-  const stopBottleSpin = () => soundService.stopBottleSpin();
-  const playBottleResult = () => soundService.playBottleResult();
-  const playCoinFlip = () => soundService.playCoinFlip();
-  const stopCoinFlip = () => soundService.stopCoinFlip();
-  const playCookieBreak = () => soundService.playCookieBreak();
-  const playClick = () => soundService.playClick();
-  const playWin = () => soundService.playWin();
-  const playLose = () => soundService.playLose();
-  const playJackpot = () => soundService.playJackpot();
-  const playMusic = () => soundService.playMusic();
-  const playRpsRound = () => soundService.playRpsRound();
-  const stopRpsRound = () => soundService.stopRpsRound();
-  const stopAllGameSounds = () => soundService.stopAllGameSounds();
+  const setGameOrder = (order: GameId[]) => {
+    setState(prev => ({ ...prev, gameOrder: order }));
+  };
+
+  const getDailyPlays = (gameId: GameId): number => {
+    const today = getLocalDateKey();
+    const record = state.dailyPlays[gameId];
+    if (record && record.date === today) {
+      return record.count;
+    }
+    return 0;
+  };
+
+  const incrementDailyPlays = (gameId: GameId) => {
+    const today = getLocalDateKey();
+    setState(prev => {
+      const record = prev.dailyPlays[gameId];
+      const newCount = (record && record.date === today) ? record.count + 1 : 1;
+      return {
+        ...prev,
+        dailyPlays: {
+          ...prev.dailyPlays,
+          [gameId]: { date: today, count: newCount }
+        }
+      };
+    });
+  };
 
   return (
     <AppContext.Provider value={{
       ...state,
+      toasts,
+      showToast,
+      dismissToast,
       setCredits,
       useCredit,
       addCredits,
@@ -429,6 +665,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       playRpsRound,
       stopRpsRound,
       stopAllGameSounds,
+      setGameOrder,
+      getDailyPlays,
+      incrementDailyPlays,
+      canClaimDailyReward,
+      nextRewardDay,
+      nextRewardCredits,
+      isDailyRewardModalOpen,
+      setDailyRewardModalOpen,
+      claimDailyReward,
     }}>
       {children}
     </AppContext.Provider>

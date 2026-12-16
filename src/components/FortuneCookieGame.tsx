@@ -15,8 +15,10 @@ const FortuneCookieGame: React.FC<FortuneCookieGameProps> = ({ onUseCredit, onSh
   const { playClick, playCookieBreak, playBottleResult, seenFortuneIndices, markFortuneAsSeen, setSeenFortuneIndices, stopAllGameSounds } = useAppContext();
   const [gameState, setGameState] = useState<'idle' | 'playing' | 'revealed'>('idle');
   const [note, setNote] = useState<string>('');
+  const [luckyNums, setLuckyNums] = useState<number[]>([]);
   const [playCount, setPlayCount] = useState(0);
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const hasRevealedRef = useRef(false);
 
   // Clear timeout when component unmounts
   useEffect(() => {
@@ -33,12 +35,18 @@ const FortuneCookieGame: React.FC<FortuneCookieGameProps> = ({ onUseCredit, onSh
       return;
     }
 
-    playClick(); // Initial click
-    // Note: We might want to play `playCookieBreak` here, or rely on the video's own sound
-    // if the user's video has sound. For safety, we keep game sounds minimalistic when using a custom video.
+    hasRevealedRef.current = false;
+    playClick();
+    playCookieBreak();
 
     setGameState('playing');
     setPlayCount(prev => prev + 1);
+
+    // Safety fallback in case video fails to fire onEnded on older WebViews
+    if (timeoutRef.current) clearTimeout(timeoutRef.current);
+    timeoutRef.current = setTimeout(() => {
+      handleVideoEnded();
+    }, 5500);
   };
 
   const generateNote = () => {
@@ -62,10 +70,19 @@ const FortuneCookieGame: React.FC<FortuneCookieGameProps> = ({ onUseCredit, onSh
       markFortuneAsSeen(selectedIndex);
     }
 
+    // Generate 6 unique lucky numbers (1..49) for the fortune paper strip
+    const nums = new Set<number>();
+    while (nums.size < 6) {
+      nums.add(Math.floor(Math.random() * 49) + 1);
+    }
+    setLuckyNums(Array.from(nums).sort((a, b) => a - b));
     setNote(FORTUNE_NOTES[selectedIndex]);
   };
 
   const handleVideoEnded = () => {
+    if (hasRevealedRef.current) return;
+    hasRevealedRef.current = true;
+    if (timeoutRef.current) clearTimeout(timeoutRef.current);
     setGameState('revealed');
     generateNote();
     playBottleResult(); // Play a nice reveal sound when the sentence shows up
@@ -73,8 +90,10 @@ const FortuneCookieGame: React.FC<FortuneCookieGameProps> = ({ onUseCredit, onSh
 
   const resetGame = () => {
     stopAllGameSounds();
+    hasRevealedRef.current = false;
     setGameState('idle');
     setNote('');
+    setLuckyNums([]);
     if (timeoutRef.current) {
       clearTimeout(timeoutRef.current);
     }
@@ -82,7 +101,7 @@ const FortuneCookieGame: React.FC<FortuneCookieGameProps> = ({ onUseCredit, onSh
 
   return (
     <div id="game-container" className="w-full h-full flex flex-col items-center justify-center relative overflow-hidden px-4">
-      <div className="relative w-full max-w-sm aspect-square bg-slate-100 rounded-3xl overflow-hidden shadow-2xl border-4 border-slate-50 flex items-center justify-center">
+      <div className="relative w-full max-w-sm aspect-square bg-gradient-to-br from-amber-50 via-orange-50 to-amber-100/80 rounded-3xl overflow-hidden shadow-2xl border-4 border-amber-100 flex items-center justify-center">
         
         {/* The Video/Animation Element */}
         <video
@@ -93,6 +112,9 @@ const FortuneCookieGame: React.FC<FortuneCookieGameProps> = ({ onUseCredit, onSh
           playsInline
           loop={gameState === 'idle'}
           onEnded={handleVideoEnded}
+          onError={() => {
+            if (gameState === 'playing') handleVideoEnded();
+          }}
         />
 
         {/* Play Overlay when Idle */}
@@ -113,27 +135,69 @@ const FortuneCookieGame: React.FC<FortuneCookieGameProps> = ({ onUseCredit, onSh
           )}
         </AnimatePresence>
 
-        {/* Note Reveal Overlay */}
+        {/* Note Reveal Overlay - Traditional Cream Fortune Paper Slip */}
         <AnimatePresence>
           {gameState === 'revealed' && (
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="absolute inset-0 flex items-center justify-center z-20 p-6"
+              className="absolute inset-0 flex flex-col items-center justify-center z-20 p-5 bg-gradient-to-br from-amber-100/90 via-orange-50 to-rose-50"
             >
-              <div className="absolute inset-0 bg-white flex flex-col items-center justify-center text-center p-8 z-30">
-                <div className="w-full max-h-full overflow-y-auto slim-scrollbar py-4 px-2">
-                  <motion.p 
-                    initial={{ y: 20, opacity: 0 }}
+              {/* Soft Golden Glow Behind Paper */}
+              <div className="absolute w-56 h-56 rounded-full bg-amber-300/30 blur-3xl pointer-events-none" />
+
+              {/* Cracked Cookie 3D Icon Header */}
+              <motion.img
+                src="/images/icon_fortune_cookie.webp"
+                alt="Fortune Cookie"
+                initial={{ scale: 0.5, y: -12, opacity: 0 }}
+                animate={{ scale: 1, y: 0, opacity: 1 }}
+                transition={{ type: 'spring', stiffness: 260, damping: 18 }}
+                className="w-16 h-16 object-contain drop-shadow-md mb-3 relative z-10"
+              />
+
+              {/* Paper Fortune Slip */}
+              <motion.div
+                initial={{ scaleX: 0.25, opacity: 0, rotate: -2 }}
+                animate={{ scaleX: 1, opacity: 1, rotate: 0 }}
+                transition={{ type: 'spring', stiffness: 220, damping: 20, delay: 0.08 }}
+                className="relative z-10 w-full bg-[#fffdf7] rounded-sm shadow-xl border-y-2 border-red-200 px-5 py-5 flex flex-col items-center text-center"
+                style={{
+                  boxShadow: '0 10px 25px rgba(180, 83, 9, 0.16), inset 0 0 0 4px #fffdf7, inset 0 0 0 5px rgba(220, 38, 38, 0.18)',
+                }}
+              >
+                <div className="w-full max-h-40 overflow-y-auto slim-scrollbar px-1">
+                  <motion.p
+                    initial={{ y: 12, opacity: 0 }}
                     animate={{ y: 0, opacity: 1 }}
-                    transition={{ delay: 0.2 }}
-                    className="text-2xl md:text-3xl font-serif italic text-slate-800 leading-relaxed font-bold tracking-tight"
+                    transition={{ delay: 0.22 }}
+                    className="text-xl sm:text-2xl font-serif italic text-slate-800 leading-snug font-bold tracking-tight"
                   >
-                     {note}
+                    “{note}”
                   </motion.p>
                 </div>
-              </div>
+
+                {luckyNums.length > 0 && (
+                  <motion.div
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    transition={{ delay: 0.35 }}
+                    className="mt-4 pt-2.5 border-t border-dashed border-red-200 w-full flex flex-col items-center"
+                  >
+                    <span className="text-[9px] font-black uppercase tracking-[0.25em] text-red-400 mb-1">
+                      Lucky Numbers
+                    </span>
+                    <div className="flex items-center justify-center gap-2 text-xs font-mono font-black text-red-600">
+                      {luckyNums.map((n, idx) => (
+                        <span key={idx} className="px-1.5 py-0.5 rounded bg-red-50 border border-red-100">
+                          {n}
+                        </span>
+                      ))}
+                    </div>
+                  </motion.div>
+                )}
+              </motion.div>
             </motion.div>
           )}
         </AnimatePresence>
