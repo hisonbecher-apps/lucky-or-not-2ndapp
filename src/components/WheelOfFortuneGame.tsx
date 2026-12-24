@@ -84,7 +84,7 @@ const WheelOfFortuneGame: React.FC<WheelOfFortuneGameProps> = ({ onUseCredit, on
   } = useAppContext();
   const [activeWheelTab, setActiveWheelTab] = useState<'classic' | 'destiny'>('classic');
   const getWheelLabel = (label: string) => (language === 'en' ? label : (WHEEL_LABELS[language]?.[label] || label));
-  const { socket, pendingMatchEvent, clearPendingMatchEvent } = useSocket();
+  const { socket, pendingMatchEvent, clearPendingMatchEvent, setWaitingForOpponent, setWaitingOpponentName } = useSocket();
   const [isSpinning, setIsSpinning] = useState(false);
   const [rotation, setRotation] = useState(0);
   const [result, setResult] = useState<any | null>(null);
@@ -106,6 +106,8 @@ const WheelOfFortuneGame: React.FC<WheelOfFortuneGameProps> = ({ onUseCredit, on
     if (!socket) return;
 
     const handleStarted = (data: any) => {
+      setWaitingForOpponent(false);
+      setWaitingOpponentName(null);
       playersRef.current = data.players.map((p: any) => ({ name: p.name, socketId: p.socketId }));
       multiSpinCountRef.current = 0;
       setIsMultiplayer(true);
@@ -122,9 +124,7 @@ const WheelOfFortuneGame: React.FC<WheelOfFortuneGameProps> = ({ onUseCredit, on
       handleStarted(pendingMatchEvent.data);
     }
 
-    socket.on('wheel_of_fortune_started', handleStarted);
-
-    socket.on('wheel_of_fortune_spin_result', (data: { socketId: string; spinnerName?: string; rotation: number; resultValue: number; nextTurnSocketId?: string | null; isSecondSpin?: boolean }) => {
+    const handleSpinResult = (data: { socketId: string; spinnerName?: string; rotation: number; resultValue: number; nextTurnSocketId?: string | null; isSecondSpin?: boolean }) => {
       setRotation(data.rotation);
       setIsSpinning(true);
       playWheelSpin();
@@ -144,7 +144,6 @@ const WheelOfFortuneGame: React.FC<WheelOfFortuneGameProps> = ({ onUseCredit, on
         const spinnerPlayer = playersRef.current.find(p => p.socketId === data.socketId);
         const otherPlayer = playersRef.current.find(p => p.socketId !== data.socketId);
 
-        // Show what the player landed on as a compact banner without hiding the 2nd player's SPIN button!
         setMultiSpinBanner({
           playerName: data.spinnerName || spinnerPlayer?.name || '',
           label: segment.label,
@@ -153,18 +152,16 @@ const WheelOfFortuneGame: React.FC<WheelOfFortuneGameProps> = ({ onUseCredit, on
 
         const isSecond = data.isSecondSpin !== undefined ? data.isSecondSpin : spinNumber >= 2;
         if (!isSecond) {
-          // Hand turn cleanly to Player 2: Player 1 SPIN becomes disabled, Player 2 SPIN becomes active!
           const nextId = data.nextTurnSocketId !== undefined ? data.nextTurnSocketId : otherPlayer?.socketId;
           setIsMyTurn(Boolean(nextId && nextId === socket.id));
           if (otherPlayer) setCurrentTurnName(otherPlayer.name);
         } else {
-          // Both players spun; wait 0.5s for winner/draw event
           setIsMyTurn(false);
         }
       }, 3000);
-    });
+    };
 
-    socket.on('wheel_of_fortune_draw', (data: { message: string; nextTurnSocketId?: string }) => {
+    const handleDraw = (data: { message: string; nextTurnSocketId?: string }) => {
       showToast(data.message, 'info');
       multiSpinCountRef.current = 0;
       setMultiSpinBanner(null);
@@ -173,9 +170,9 @@ const WheelOfFortuneGame: React.FC<WheelOfFortuneGameProps> = ({ onUseCredit, on
       const nextId = data.nextTurnSocketId || firstPlayer?.socketId;
       setIsMyTurn(Boolean(nextId && nextId === socket.id));
       if (firstPlayer) setCurrentTurnName(firstPlayer.name);
-    });
+    };
 
-    socket.on('wheel_of_fortune_result', (data: { winnerName: string; winnerSocketId: string }) => {
+    const handleFinalResult = (data: { winnerName: string; winnerSocketId: string }) => {
       if (resultTimeoutRef.current) clearTimeout(resultTimeoutRef.current);
       resultTimeoutRef.current = setTimeout(() => {
         multiSpinCountRef.current = 0;
@@ -193,15 +190,20 @@ const WheelOfFortuneGame: React.FC<WheelOfFortuneGameProps> = ({ onUseCredit, on
           playLose();
         }
       }, 3500);
-    });
+    };
+
+    socket.on('wheel_of_fortune_started', handleStarted);
+    socket.on('wheel_of_fortune_spin_result', handleSpinResult);
+    socket.on('wheel_of_fortune_draw', handleDraw);
+    socket.on('wheel_of_fortune_result', handleFinalResult);
 
     return () => {
       if (spinTimeoutRef.current) clearTimeout(spinTimeoutRef.current);
       if (resultTimeoutRef.current) clearTimeout(resultTimeoutRef.current);
-      socket.off('wheel_of_fortune_started');
-      socket.off('wheel_of_fortune_spin_result');
-      socket.off('wheel_of_fortune_draw');
-      socket.off('wheel_of_fortune_result');
+      socket.off('wheel_of_fortune_started', handleStarted);
+      socket.off('wheel_of_fortune_spin_result', handleSpinResult);
+      socket.off('wheel_of_fortune_draw', handleDraw);
+      socket.off('wheel_of_fortune_result', handleFinalResult);
     };
   }, [socket]);
 

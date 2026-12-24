@@ -70,9 +70,7 @@ const ShortStrawGame: React.FC<ShortStrawGameProps> = ({ onUseCredit, onShowAd, 
       handleStarted(pendingMatchEvent.data);
     }
 
-    socket.on('short_straw_started', handleStarted);
-
-    socket.on('short_straw_update', (data) => {
+    const handleUpdate = (data: any) => {
       setStraws(prev => {
         const next = [...prev];
         next[data.index] = { ...next[data.index], isPulled: true };
@@ -83,9 +81,9 @@ const ShortStrawGame: React.FC<ShortStrawGameProps> = ({ onUseCredit, onShowAd, 
         setCurrentTurnName(data.nextTurnName);
         setIsMyTurn(data.nextTurnSocketId === socket.id);
       }
-    });
+    };
 
-    socket.on('short_straw_result', (data) => {
+    const handleResult = (data: any) => {
       setStraws(prev => {
         const next = [...prev];
         next[data.index] = { ...next[data.index], isPulled: true };
@@ -107,12 +105,16 @@ const ShortStrawGame: React.FC<ShortStrawGameProps> = ({ onUseCredit, onShowAd, 
         playLose();
         recordGameResult(false, 'straw');
       }
-    });
+    };
+
+    socket.on('short_straw_started', handleStarted);
+    socket.on('short_straw_update', handleUpdate);
+    socket.on('short_straw_result', handleResult);
 
     return () => {
-      socket.off('short_straw_started');
-      socket.off('short_straw_update');
-      socket.off('short_straw_result');
+      socket.off('short_straw_started', handleStarted);
+      socket.off('short_straw_update', handleUpdate);
+      socket.off('short_straw_result', handleResult);
     };
   }, [socket, isMultiplayer]);
 

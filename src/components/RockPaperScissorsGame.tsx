@@ -41,9 +41,10 @@ const RockPaperScissorsGame: React.FC<RockPaperScissorsGameProps> = ({ onUseCred
     socket,
     findMatch,
     challengeUser,
-    makeChoice,
     pendingMatchEvent,
     clearPendingMatchEvent,
+    setWaitingForOpponent,
+    setWaitingOpponentName,
   } = useSocket();
 
   const [gameState, setGameState] = useState<GameState>('setup');
@@ -225,6 +226,8 @@ const RockPaperScissorsGame: React.FC<RockPaperScissorsGameProps> = ({ onUseCred
 
     const handleMatchFound = (data: { gameId: string; opponent: string; isHost?: boolean; isRandom?: boolean }) => {
       clearAllTimers();
+      setWaitingForOpponent(false);
+      setWaitingOpponentName(null);
       setMode('multi');
       setGameId(data.gameId);
       setOpponentName(data.opponent);
@@ -249,15 +252,13 @@ const RockPaperScissorsGame: React.FC<RockPaperScissorsGameProps> = ({ onUseCred
       handleMatchFound(pendingMatchEvent.data);
     }
 
-    socket.on('match_found', handleMatchFound);
-
-    socket.on('rps_ready_state', (data: { readySocketIds: string[] }) => {
+    const handleReadyState = (data: { readySocketIds: string[] }) => {
       const ids = data?.readySocketIds || [];
       setMyReady(Boolean(socket.id && ids.includes(socket.id)));
       setOpponentReady(ids.some(id => id !== socket.id));
-    });
+    };
 
-    socket.on('round_result', (data: { choices: any[]; winner: string | 'draw'; scores: any[] }) => {
+    const handleRoundResult = (data: { choices: any[]; winner: string | 'draw'; scores: any[] }) => {
       const myChoice = data.choices.find(c => c.socketId === socket.id)?.choice as Choice;
       const oppChoice = data.choices.find(c => c.socketId !== socket.id)?.choice as Choice;
       const myScore = data.scores.find(s => s.socketId === socket.id)?.score ?? 0;
@@ -269,14 +270,16 @@ const RockPaperScissorsGame: React.FC<RockPaperScissorsGameProps> = ({ onUseCred
       setMyReady(false);
       setOpponentReady(false);
       triggerSimultaneousShake(myChoice, oppChoice, winner, myScore, oppScore);
-    });
+    };
+
+    socket.on('match_found', handleMatchFound);
+    socket.on('rps_ready_state', handleReadyState);
+    socket.on('round_result', handleRoundResult);
 
     return () => {
-      socket.off('match_found');
-      socket.off('rps_ready_state');
-      socket.off('round_result');
-      socket.off('challenge_sent');
-      socket.off('user_not_found');
+      socket.off('match_found', handleMatchFound);
+      socket.off('rps_ready_state', handleReadyState);
+      socket.off('round_result', handleRoundResult);
     };
   }, [socket, stopRpsRound, recordGameResult]);
 

@@ -23,42 +23,42 @@ const GlobalInvitations: React.FC<GlobalInvitationsProps> = ({ onAccept }) => {
 
   const handleAcceptRps = () => {
     if (!invitation) return;
-    socket?.emit('accept_challenge', invitation.fromSocketId);
+    socket?.emit('accept_challenge', { fromSocketId: invitation.fromSocketId, fromName: invitation.from });
     setInvitation(null);
     onAccept('rps');
   };
 
   const handleAcceptShortStraw = () => {
     if (!shortStrawInvite) return;
-    socket?.emit('accept_short_straw', { fromSocketId: shortStrawInvite.fromSocketId, gameId: shortStrawInvite.gameId });
+    socket?.emit('accept_short_straw', { fromSocketId: shortStrawInvite.fromSocketId, fromName: shortStrawInvite.from, gameId: shortStrawInvite.gameId });
     setShortStrawInvite(null);
     onAccept('short-straw');
   };
 
   const handleAcceptSpinBottle = () => {
     if (!spinBottleInvite) return;
-    socket?.emit('accept_spin_bottle', { fromSocketId: spinBottleInvite.fromSocketId, gameId: spinBottleInvite.gameId });
+    socket?.emit('accept_spin_bottle', { fromSocketId: spinBottleInvite.fromSocketId, fromName: spinBottleInvite.from, gameId: spinBottleInvite.gameId });
     setSpinBottleInvite(null);
     onAccept('spin-bottle');
   };
 
   const handleAcceptBrideBouquet = () => {
     if (!brideBouquetInvite) return;
-    socket?.emit('accept_bride_bouquet', { fromSocketId: brideBouquetInvite.fromSocketId, gameId: brideBouquetInvite.gameId });
+    socket?.emit('accept_bride_bouquet', { fromSocketId: brideBouquetInvite.fromSocketId, fromName: brideBouquetInvite.from, gameId: brideBouquetInvite.gameId });
     setBrideBouquetInvite(null);
     onAccept('bride-bouquet');
   };
 
   const handleAcceptWheelOfFortune = () => {
     if (!wheelOfFortuneInvite) return;
-    socket?.emit('accept_wheel_of_fortune', { fromSocketId: wheelOfFortuneInvite.fromSocketId, gameId: wheelOfFortuneInvite.gameId });
+    socket?.emit('accept_wheel_of_fortune', { fromSocketId: wheelOfFortuneInvite.fromSocketId, fromName: wheelOfFortuneInvite.from, gameId: wheelOfFortuneInvite.gameId });
     setWheelOfFortuneInvite(null);
     onAccept('wheel-of-fortune');
   };
 
   const handleAcceptCoinFlip = () => {
     if (!coinFlipInvite) return;
-    socket?.emit('accept_coin_flip', { fromSocketId: coinFlipInvite.fromSocketId, gameId: coinFlipInvite.gameId });
+    socket?.emit('accept_coin_flip', { fromSocketId: coinFlipInvite.fromSocketId, fromName: coinFlipInvite.from, gameId: coinFlipInvite.gameId });
     setCoinFlipInvite(null);
     onAccept('coin-flip');
   };

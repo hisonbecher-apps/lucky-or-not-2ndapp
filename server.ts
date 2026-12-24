@@ -243,16 +243,28 @@ io.on("connection", (socket) => {
     }
   });
 
-  const handleAcceptInvite = (gameType: string, gameId: string, fromSocketId: string) => {
+  const findSenderUser = (fromSocketId: string, fromName?: string) => {
+    const byId = fromSocketId ? onlineUsers.get(fromSocketId) : undefined;
+    if (byId) return byId;
+    if (fromName) {
+      return Array.from(onlineUsers.values()).find(
+        (u) => u.name.toLowerCase() === fromName.toLowerCase() && u.socketId !== socket.id
+      );
+    }
+    return undefined;
+  };
+
+  const handleAcceptInvite = (gameType: string, gameId: string, fromSocketId: string, fromName?: string) => {
     const user = onlineUsers.get(socket.id);
-    const opponent = onlineUsers.get(fromSocketId);
+    const opponent = findSenderUser(fromSocketId, fromName);
     if (!user || !opponent) return;
+    const resolvedFromId = opponent.socketId;
 
     socket.join(gameId);
-    io.to(fromSocketId).socketsJoin(gameId);
+    io.to(resolvedFromId).socketsJoin(gameId);
 
     const players = [
-      { socketId: fromSocketId, name: opponent.name },
+      { socketId: resolvedFromId, name: opponent.name },
       { socketId: socket.id, name: user.name }
     ];
 
@@ -290,21 +302,24 @@ io.on("connection", (socket) => {
 
     if (gameData) {
       setActiveGame(gameId, gameData);
-      io.to(fromSocketId).emit(eventName, { ...baseEventData, isHost: true });
+      io.to(resolvedFromId).emit(eventName, { ...baseEventData, isHost: true });
       socket.emit(eventName, { ...baseEventData, isHost: false });
     }
   };
 
-  socket.on("accept_challenge", (fromSocketId: string) => {
+  socket.on("accept_challenge", (payload: string | { fromSocketId: string; fromName?: string }) => {
+    const fromSocketId = typeof payload === 'string' ? payload : payload?.fromSocketId;
+    const fromName = typeof payload === 'object' ? payload?.fromName : undefined;
     const user = onlineUsers.get(socket.id);
-    const opponent = onlineUsers.get(fromSocketId);
+    const opponent = findSenderUser(fromSocketId, fromName);
     if (!user || !opponent) return;
+    const resolvedFromId = opponent.socketId;
 
-    const gameId = `game_${fromSocketId}_${socket.id}`;
+    const gameId = `game_${resolvedFromId}_${socket.id}`;
     const gameData = {
-      hostSocketId: fromSocketId,
+      hostSocketId: resolvedFromId,
       players: [
-        { ...opponent, choice: null, score: 0, socketId: fromSocketId },
+        { ...opponent, choice: null, score: 0, socketId: resolvedFromId },
         { ...user, choice: null, score: 0, socketId: socket.id },
       ],
       round: 1,
@@ -312,17 +327,17 @@ io.on("connection", (socket) => {
     };
     setActiveGame(gameId, gameData);
     socket.join(gameId);
-    io.to(fromSocketId).socketsJoin(gameId);
+    io.to(resolvedFromId).socketsJoin(gameId);
     
     socket.emit("match_found", { gameId, opponent: opponent.name, players: gameData.players, isHost: false, isRandom: false });
-    io.to(fromSocketId).emit("match_found", { gameId, opponent: user.name, players: gameData.players, isHost: true, isRandom: false });
+    io.to(resolvedFromId).emit("match_found", { gameId, opponent: user.name, players: gameData.players, isHost: true, isRandom: false });
   });
 
-  socket.on("accept_short_straw", ({ fromSocketId, gameId }) => handleAcceptInvite('short_straw', gameId, fromSocketId));
-  socket.on("accept_spin_bottle", ({ fromSocketId, gameId }) => handleAcceptInvite('spin_bottle', gameId, fromSocketId));
-  socket.on("accept_bride_bouquet", ({ fromSocketId, gameId }) => handleAcceptInvite('bride_bouquet', gameId, fromSocketId));
-  socket.on("accept_wheel_of_fortune", ({ fromSocketId, gameId }) => handleAcceptInvite('wheel_of_fortune', gameId, fromSocketId));
-  socket.on("accept_coin_flip", ({ fromSocketId, gameId }) => handleAcceptInvite('coin_flip', gameId, fromSocketId));
+  socket.on("accept_short_straw", ({ fromSocketId, fromName, gameId }) => handleAcceptInvite('short_straw', gameId, fromSocketId, fromName));
+  socket.on("accept_spin_bottle", ({ fromSocketId, fromName, gameId }) => handleAcceptInvite('spin_bottle', gameId, fromSocketId, fromName));
+  socket.on("accept_bride_bouquet", ({ fromSocketId, fromName, gameId }) => handleAcceptInvite('bride_bouquet', gameId, fromSocketId, fromName));
+  socket.on("accept_wheel_of_fortune", ({ fromSocketId, fromName, gameId }) => handleAcceptInvite('wheel_of_fortune', gameId, fromSocketId, fromName));
+  socket.on("accept_coin_flip", ({ fromSocketId, fromName, gameId }) => handleAcceptInvite('coin_flip', gameId, fromSocketId, fromName));
 
   // Invites
   socket.on("invite_short_straw", ({ targetName, gameId }) => {

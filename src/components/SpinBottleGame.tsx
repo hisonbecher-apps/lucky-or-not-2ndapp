@@ -134,7 +134,7 @@ const DARES_ES = [
 const SpinBottleGame: React.FC<SpinBottleGameProps> = ({ onUseCredit, onShowAd, onPlayAgainChallenge }) => {
   const { playClick, playBottleSpin, stopBottleSpin, playBottleResult, user, stopAllGameSounds, showToast, language, getGameTitle } = useAppContext();
   const L = <T,>(en: T, tr: T, de: T, fr: T, es: T) => pickLang(language, { en, tr, de, fr, es });
-  const { socket, pendingMatchEvent, clearPendingMatchEvent } = useSocket();
+  const { socket, pendingMatchEvent, clearPendingMatchEvent, setWaitingForOpponent, setWaitingOpponentName } = useSocket();
   const scrollRef = useDragToScroll();
   const [players, setPlayers] = useState<string[]>(['', '']);
   const [isGameStarted, setIsGameStarted] = useState(false);
@@ -179,6 +179,8 @@ const SpinBottleGame: React.FC<SpinBottleGameProps> = ({ onUseCredit, onShowAd, 
     if (!socket) return;
 
     const handleStarted = (data: any) => {
+      setWaitingForOpponent(false);
+      setWaitingOpponentName(null);
       multiPlayersRef.current = data.players.map((p: any) => ({ name: p.name, socketId: p.socketId }));
       setPlayers(data.players.map((p: any) => p.name));
       setIsGameStarted(true);
@@ -200,9 +202,7 @@ const SpinBottleGame: React.FC<SpinBottleGameProps> = ({ onUseCredit, onShowAd, 
       handleStarted(pendingMatchEvent.data);
     }
 
-    socket.on('spin_bottle_started', handleStarted);
-
-    socket.on('spin_bottle_result', (data) => {
+    const handleSpinResult = (data: any) => {
       setRotation(data.rotation);
       setIsSpinning(true);
       setPromptCard(null);
@@ -227,9 +227,9 @@ const SpinBottleGame: React.FC<SpinBottleGameProps> = ({ onUseCredit, onShowAd, 
         playBottleResult();
         triggerEffects();
       }, 2800);
-    });
+    };
 
-    socket.on('spin_bottle_prompt_selected', (data: { type: 'truth' | 'dare'; promptIndex: number }) => {
+    const handlePromptSelected = (data: { type: 'truth' | 'dare'; promptIndex: number }) => {
       const list =
         data.type === 'truth'
           ? L(TRUTHS, TRUTHS_TR, TRUTHS_DE, TRUTHS_FR, TRUTHS_ES)
@@ -237,12 +237,16 @@ const SpinBottleGame: React.FC<SpinBottleGameProps> = ({ onUseCredit, onShowAd, 
       const safeIdx = Math.abs(Number(data.promptIndex) || 0) % list.length;
       setPromptCard({ type: data.type, text: list[safeIdx] });
       setHasPickedPrompt(true);
-    });
+    };
+
+    socket.on('spin_bottle_started', handleStarted);
+    socket.on('spin_bottle_result', handleSpinResult);
+    socket.on('spin_bottle_prompt_selected', handlePromptSelected);
 
     return () => {
-      socket.off('spin_bottle_started');
-      socket.off('spin_bottle_result');
-      socket.off('spin_bottle_prompt_selected');
+      socket.off('spin_bottle_started', handleStarted);
+      socket.off('spin_bottle_result', handleSpinResult);
+      socket.off('spin_bottle_prompt_selected', handlePromptSelected);
     };
   }, [socket, playBottleSpin, stopBottleSpin, language]);
 

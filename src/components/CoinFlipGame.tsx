@@ -30,6 +30,8 @@ const CoinFlipGame: React.FC<CoinFlipGameProps> = ({ onUseCredit, onShowAd, onPl
     setCoinFlipInvite,
     pendingMatchEvent,
     clearPendingMatchEvent,
+    setWaitingForOpponent,
+    setWaitingOpponentName,
   } = useSocket();
 
   const [gameState, setGameState] = useState<GameState>('setup');
@@ -142,6 +144,8 @@ const CoinFlipGame: React.FC<CoinFlipGameProps> = ({ onUseCredit, onShowAd, onPl
     if (!socket) return;
 
     const handleMatchFound = (data: { gameId: string; opponent: string; isHost: boolean }) => {
+      setWaitingForOpponent(false);
+      setWaitingOpponentName(null);
       setMode('multi');
       setGameId(data.gameId);
       setOpponentName(data.opponent);
@@ -154,6 +158,8 @@ const CoinFlipGame: React.FC<CoinFlipGameProps> = ({ onUseCredit, onShowAd, onPl
     };
 
     const handleCoinFlipStarted = (data: { gameId: string; players: any[], turnSocketId: string, isRandom?: boolean }) => {
+      setWaitingForOpponent(false);
+      setWaitingOpponentName(null);
       const opp = data.players.find(p => p.socketId !== socket.id);
       setMode('multi');
       setGameId(data.gameId);
@@ -175,10 +181,7 @@ const CoinFlipGame: React.FC<CoinFlipGameProps> = ({ onUseCredit, onShowAd, onPl
       handleMatchFound(pendingMatchEvent.data);
     }
 
-    socket.on('match_found', handleMatchFound);
-    socket.on('coin_flip_started', handleCoinFlipStarted);
-
-    socket.on('coin_flip_result', (data: {
+    const handleCoinFlipResult = (data: {
       result: Side;
       winnerName: string;
       winnerSocketId: string;
@@ -188,7 +191,6 @@ const CoinFlipGame: React.FC<CoinFlipGameProps> = ({ onUseCredit, onShowAd, onPl
       chooserChoice?: Side;
       choices?: Array<{ socketId: string; name: string; choice: Side }> | string[];
     }) => {
-      // Immediately populate BOTH players' sides right as the coin starts flipping so the opponent sees what was picked & what wins for them!
       if (Array.isArray(data.choices) && data.choices.length > 0 && typeof data.choices[0] === 'object') {
         const typedChoices = data.choices as Array<{ socketId: string; name: string; choice: Side }>;
         const mine = typedChoices.find(c => c.socketId === socket.id)?.choice;
@@ -201,14 +203,12 @@ const CoinFlipGame: React.FC<CoinFlipGameProps> = ({ onUseCredit, onShowAd, onPl
         setPlayerChoice(mySide);
         setOpponentChoice(mySide === 'heads' ? 'tails' : 'heads');
       } else {
-        // Fallback even if connecting to an older server without choices array: deduce from result & winnerSocketId!
         const iWon = data.winnerSocketId === socket.id;
         const deducedMine: Side = iWon ? data.result : (data.result === 'heads' ? 'tails' : 'heads');
         setPlayerChoice(deducedMine);
         setOpponentChoice(deducedMine === 'heads' ? 'tails' : 'heads');
       }
 
-      // Trigger flip animation
       setGameState('flipping');
       const extraRotations = 5;
       const resultAngle = data.result === 'heads' ? 0 : 180;
@@ -235,12 +235,16 @@ const CoinFlipGame: React.FC<CoinFlipGameProps> = ({ onUseCredit, onShowAd, onPl
         
         setGameState('result');
       }, 2500);
-    });
+    };
+
+    socket.on('match_found', handleMatchFound);
+    socket.on('coin_flip_started', handleCoinFlipStarted);
+    socket.on('coin_flip_result', handleCoinFlipResult);
 
     return () => {
-      socket.off('match_found');
-      socket.off('coin_flip_started');
-      socket.off('coin_flip_result');
+      socket.off('match_found', handleMatchFound);
+      socket.off('coin_flip_started', handleCoinFlipStarted);
+      socket.off('coin_flip_result', handleCoinFlipResult);
     };
   }, [socket]);
 

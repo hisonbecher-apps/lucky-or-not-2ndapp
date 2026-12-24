@@ -51,9 +51,7 @@ const BrideBouquetGame: React.FC<BrideBouquetGameProps> = ({ onUseCredit, onShow
       handleStarted(pendingMatchEvent.data);
     }
 
-    socket.on('bride_bouquet_started', handleStarted);
-
-    socket.on('bride_bouquet_result', (data: { catcherName: string; catcherSocketId: string }) => {
+    const handleResult = (data: { catcherName: string; catcherSocketId: string }) => {
       setWinnerName(data.catcherName);
       setResult(data.catcherSocketId === socket.id ? 'caught' : 'missed');
       setGameState('tossing');
@@ -62,7 +60,6 @@ const BrideBouquetGame: React.FC<BrideBouquetGameProps> = ({ onUseCredit, onShow
       timeoutRef.current = setTimeout(() => {
         setGameState('result');
 
-        // Record result for luck statistics
         recordGameResult(data.catcherSocketId === socket.id, 'bouquet');
 
         if (data.catcherSocketId === socket.id) {
@@ -77,19 +74,23 @@ const BrideBouquetGame: React.FC<BrideBouquetGameProps> = ({ onUseCredit, onShow
           playLose();
         }
       }, 7980);
-    });
+    };
 
-    socket.on('match_found', (data: { gameId: string; opponent: string; players: any[]; isHost: boolean }) => {
+    const handleMatchFound = (data: { gameId: string; opponent: string; players: any[]; isHost: boolean }) => {
       setGameId(data.gameId);
       setMultiplayerPlayers(data.players);
       setIsHost(data.isHost || false);
       setGameState('idle');
-    });
+    };
+
+    socket.on('bride_bouquet_started', handleStarted);
+    socket.on('bride_bouquet_result', handleResult);
+    socket.on('match_found', handleMatchFound);
 
     return () => {
-      socket.off('bride_bouquet_started');
-      socket.off('bride_bouquet_result');
-      socket.off('match_found');
+      socket.off('bride_bouquet_started', handleStarted);
+      socket.off('bride_bouquet_result', handleResult);
+      socket.off('match_found', handleMatchFound);
     };
   }, [socket]);
 
