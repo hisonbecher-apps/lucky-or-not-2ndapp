@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { X, Play, Loader2, Gift } from 'lucide-react';
+import { X, Play, Loader2, Gift, Crown } from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
 import { adService } from '../services/adService';
 
@@ -12,7 +12,7 @@ interface AdModalProps {
 }
 
 const AdModal: React.FC<AdModalProps> = ({ isOpen, onClose, onComplete, rewardType }) => {
-  const { playClick } = useAppContext();
+  const { playClick, isPremiumActive, setPremiumModalOpen, t } = useAppContext();
   const [isWatching, setIsWatching] = useState(false);
 
   useEffect(() => {
@@ -70,7 +70,7 @@ const AdModal: React.FC<AdModalProps> = ({ isOpen, onClose, onComplete, rewardTy
                 <Play fill="white" className="text-white ml-1" />
               </div>
               <h3 className="text-xl font-black text-white uppercase tracking-widest">
-                {isWatching ? 'Ad in Progress' : 'Watch to Continue'}
+                {isWatching ? t('ad.inProgress') : t('ad.watchToContinue')}
               </h3>
             </div>
 
@@ -82,7 +82,7 @@ const AdModal: React.FC<AdModalProps> = ({ isOpen, onClose, onComplete, rewardTy
                     <Loader2 className="animate-spin text-emerald-500" size={48} />
                   </div>
                   <div className="flex items-center justify-center gap-2 text-slate-400 font-bold uppercase tracking-widest text-xs">
-                    Please wait until ad finishes
+                    {t('ad.pleaseWait')}
                   </div>
                 </div>
               ) : (
@@ -92,15 +92,15 @@ const AdModal: React.FC<AdModalProps> = ({ isOpen, onClose, onComplete, rewardTy
                       <Gift className="text-white" size={24} />
                     </div>
                     <div className="text-left">
-                      <div className="text-[10px] font-black text-amber-600 uppercase tracking-widest">Reward</div>
+                      <div className="text-[10px] font-black text-amber-600 uppercase tracking-widest">{t('ad.reward')}</div>
                       <div className="text-sm font-black text-slate-800">
-                        {rewardType === 'credits' ? '5 FREE CREDITS' : 'UNLOCK GAME ENTRY'}
+                        {rewardType === 'credits' ? t('ad.freeCredits') : t('ad.unlockEntry')}
                       </div>
                     </div>
                   </div>
                   
                   <p className="text-slate-500 font-medium text-sm">
-                    Watch a short video to {rewardType === 'credits' ? 'get more credits' : 'enter the game'}.
+                    {rewardType === 'credits' ? t('ad.descCredits') : t('ad.descEntry')}
                   </p>
 
                   <button
@@ -108,8 +108,22 @@ const AdModal: React.FC<AdModalProps> = ({ isOpen, onClose, onComplete, rewardTy
                     className="w-full py-4 bg-slate-900 text-white rounded-2xl font-black text-lg shadow-xl hover:bg-slate-800 transition-all active:scale-95 flex items-center justify-center gap-3"
                   >
                     <Play fill="white" size={20} />
-                    WATCH VIDEO
+                    {t('ad.watchVideo')}
                   </button>
+
+                  {!isPremiumActive && (
+                    <button
+                      onClick={() => {
+                        playClick();
+                        onClose();
+                        setPremiumModalOpen(true);
+                      }}
+                      className="w-full py-3 bg-gradient-to-r from-amber-50 to-yellow-50 border border-amber-200 text-amber-700 rounded-2xl font-black text-xs uppercase tracking-wider hover:from-amber-100 hover:to-yellow-100 transition-all active:scale-95 flex items-center justify-center gap-2"
+                    >
+                      <Crown size={15} className="text-amber-500" />
+                      {t('ad.goVip')}
+                    </button>
+                  )}
                 </div>
               )}
             </div>

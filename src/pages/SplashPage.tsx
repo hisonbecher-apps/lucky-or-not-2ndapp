@@ -8,14 +8,17 @@ interface SplashPageProps {
 }
 
 const SplashPage: React.FC<SplashPageProps> = ({ onStart }) => {
-  const { playMusic } = useAppContext();
+  const { playMusic, t } = useAppContext();
 
   useEffect(() => {
     // Attempt to start music immediately.
-    // The browser might block this until user interaction,
-    // but we fire it so it starts if allowed.
     playMusic();
-  }, [playMusic]);
+    // Auto-advance after 2.5s so users/reviewers who expect splash to load automatically never think it froze
+    const timer = setTimeout(() => {
+      onStart();
+    }, 2500);
+    return () => clearTimeout(timer);
+  }, [playMusic, onStart]);
 
   const handleStart = () => {
     // In case original mount play was blocked, we trigger it again on the first click interaction
@@ -40,7 +43,7 @@ const SplashPage: React.FC<SplashPageProps> = ({ onStart }) => {
         className="relative z-10"
       >
         <p className="text-emerald-200 font-bold text-[10px] sm:text-xs uppercase tracking-[0.15em] sm:tracking-[0.2em] drop-shadow-md whitespace-nowrap">
-          Test your luck in mini games!
+          {t('splash.tagline')}
         </p>
       </motion.div>
 
@@ -49,7 +52,7 @@ const SplashPage: React.FC<SplashPageProps> = ({ onStart }) => {
         transition={{ repeat: Infinity, duration: 2 }}
         className="absolute bottom-12 text-sm uppercase tracking-widest font-bold text-emerald-200"
       >
-        Tap to start
+        {t('splash.tapToStart')}
       </motion.div>
     </div>
   );

@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { Play, RotateCcw, User, Monitor, Users, Search, Loader2, X, Bot, Check } from 'lucide-react';
 import { triggerConfetti } from '../utils/confetti';
 import { useAppContext } from '../context/AppContext';
+import { pickLang } from '../i18n/translations';
 import { useSocket } from '../context/SocketContext';
 
 import ShareResult from './ShareResult';
@@ -17,7 +18,9 @@ type Side = 'heads' | 'tails';
 type GameState = 'setup' | 'choosing' | 'flipping' | 'result' | 'gameover' | 'matchmaking' | 'ready';
 
 const CoinFlipGame: React.FC<CoinFlipGameProps> = ({ onUseCredit, onShowAd, onPlayAgainChallenge }) => {
-  const { playClick, playWin, playLose, playCoinFlip, stopCoinFlip, user, recordGameResult, stopAllGameSounds } = useAppContext();
+  const { playClick, playWin, playLose, playCoinFlip, stopCoinFlip, user, recordGameResult, stopAllGameSounds, language, t, getGameTitle } = useAppContext();
+  const L = <T,>(en: T, tr: T, de: T, fr: T, es: T) => pickLang(language, { en, tr, de, fr, es });
+  const sideLabel = (s: Side) => (s === 'heads' ? t('game.heads') : t('game.tails'));
   const { 
     socket, 
     onlineCount, 
@@ -122,11 +125,10 @@ const CoinFlipGame: React.FC<CoinFlipGameProps> = ({ onUseCredit, onShowAd, onPl
 
     if (!isCpuChoice) playClick();
     setPlayerChoice(choice);
+    const otherSide: Side = choice === 'heads' ? 'tails' : 'heads';
+    setOpponentChoice(otherSide);
     
     if (mode === 'single') {
-      const cpuChoice: Side = choice === 'heads' ? 'tails' : 'heads';
-      setOpponentChoice(cpuChoice);
-      
       const flipResult: Side = Math.random() > 0.5 ? 'heads' : 'tails';
       triggerFlipSingle(choice, flipResult);
     } else if (gameId) {
@@ -176,7 +178,36 @@ const CoinFlipGame: React.FC<CoinFlipGameProps> = ({ onUseCredit, onShowAd, onPl
     socket.on('match_found', handleMatchFound);
     socket.on('coin_flip_started', handleCoinFlipStarted);
 
-    socket.on('coin_flip_result', (data: { result: Side; winnerName: string; winnerSocketId: string, nextTurnSocketId: string, choices: string[] }) => {
+    socket.on('coin_flip_result', (data: {
+      result: Side;
+      winnerName: string;
+      winnerSocketId: string;
+      nextTurnSocketId: string;
+      chooserSocketId?: string;
+      chooserName?: string;
+      chooserChoice?: Side;
+      choices?: Array<{ socketId: string; name: string; choice: Side }> | string[];
+    }) => {
+      // Immediately populate BOTH players' sides right as the coin starts flipping so the opponent sees what was picked & what wins for them!
+      if (Array.isArray(data.choices) && data.choices.length > 0 && typeof data.choices[0] === 'object') {
+        const typedChoices = data.choices as Array<{ socketId: string; name: string; choice: Side }>;
+        const mine = typedChoices.find(c => c.socketId === socket.id)?.choice;
+        const opp = typedChoices.find(c => c.socketId !== socket.id)?.choice;
+        if (mine) setPlayerChoice(mine);
+        if (opp) setOpponentChoice(opp);
+      } else if (data.chooserChoice) {
+        const didIChoose = data.chooserSocketId === socket.id;
+        const mySide: Side = didIChoose ? data.chooserChoice : (data.chooserChoice === 'heads' ? 'tails' : 'heads');
+        setPlayerChoice(mySide);
+        setOpponentChoice(mySide === 'heads' ? 'tails' : 'heads');
+      } else {
+        // Fallback even if connecting to an older server without choices array: deduce from result & winnerSocketId!
+        const iWon = data.winnerSocketId === socket.id;
+        const deducedMine: Side = iWon ? data.result : (data.result === 'heads' ? 'tails' : 'heads');
+        setPlayerChoice(deducedMine);
+        setOpponentChoice(deducedMine === 'heads' ? 'tails' : 'heads');
+      }
+
       // Trigger flip animation
       setGameState('flipping');
       const extraRotations = 5;
@@ -217,7 +248,7 @@ const CoinFlipGame: React.FC<CoinFlipGameProps> = ({ onUseCredit, onShowAd, onPl
     if (gameState === 'result' && mode === 'multi') {
       const timer = setTimeout(() => {
         nextRound();
-      }, 1500);
+      }, 2400);
       return () => clearTimeout(timer);
     }
 
@@ -325,7 +356,7 @@ const CoinFlipGame: React.FC<CoinFlipGameProps> = ({ onUseCredit, onShowAd, onPl
           🪙
         </div>
         
-        <p className="text-slate-500 font-medium mb-4">How many rounds?</p>
+        <p className="text-slate-500 font-medium mb-4">{L('How many rounds?', 'Kaç tur olsun?', 'Wie viele Runden?', 'Combien de manches ?', '¿Cuántas rondas?')}</p>
         <div className="flex items-center justify-center gap-4 mb-8 w-full">
           {[1, 3, 5, 10].map(num => (
             <button
@@ -347,7 +378,7 @@ const CoinFlipGame: React.FC<CoinFlipGameProps> = ({ onUseCredit, onShowAd, onPl
           className="w-full py-5 bg-amber-500 text-white rounded-3xl font-black text-xl shadow-xl shadow-amber-100 hover:bg-amber-600 transition-all active:scale-95 flex items-center justify-center gap-3"
         >
           <Play fill="currentColor" />
-          START GAME
+          {t('game.startGame')}
         </button>
       </div>
     );
@@ -356,13 +387,16 @@ const CoinFlipGame: React.FC<CoinFlipGameProps> = ({ onUseCredit, onShowAd, onPl
   if (gameState === 'ready') {
     return (
       <div className="w-full h-full flex flex-col items-center justify-center px-6 text-center">
-        <h2 className="text-3xl font-black text-slate-800 mb-2 uppercase tracking-widest">Match Found!</h2>
-        <p className="text-slate-500 font-medium mb-8">You are playing against <span className="font-bold text-indigo-500">{opponentName}</span></p>
+        <h2 className="text-3xl font-black text-slate-800 mb-2 uppercase tracking-widest">{L('Match Found!', 'Eşleşme Bulundu!', 'Gegner gefunden!', 'Adversaire trouvé !', '¡Rival encontrado!')}</h2>
+        <p className="text-slate-500 font-medium mb-8">
+          {L('You are playing against ', 'Rakibin: ', 'Du spielst gegen ', 'Tu joues contre ', 'Juegas contra ')}
+          <span className="font-bold text-indigo-500">{opponentName}</span>
+        </p>
         <button
           onClick={() => setGameState('choosing')}
           className="w-full py-5 bg-emerald-500 text-white rounded-3xl font-black text-xl shadow-xl shadow-emerald-100 hover:bg-emerald-600 transition-all active:scale-95 flex items-center justify-center gap-3"
         >
-          START MATCH
+          {L('START MATCH', 'MAÇI BAŞLAT', 'MATCH STARTEN', 'LANCER LE MATCH', 'INICIAR PARTIDA')}
         </button>
       </div>
     );
@@ -395,13 +429,13 @@ const CoinFlipGame: React.FC<CoinFlipGameProps> = ({ onUseCredit, onShowAd, onPl
             </motion.div>
           </div>
         </div>
-        <h3 className="text-2xl font-black text-slate-800 mb-2 uppercase tracking-widest">Matchmaking</h3>
+        <h3 className="text-2xl font-black text-slate-800 mb-2 uppercase tracking-widest">{L('Matchmaking', 'Eşleştirme', 'Spielersuche', 'Matchmaking', 'Emparejando')}</h3>
         <motion.p 
           animate={{ opacity: [0.5, 1, 0.5] }}
           transition={{ duration: 1.5, repeat: Infinity }}
           className="text-slate-400 font-medium uppercase tracking-widest text-sm"
         >
-          Searching for opponent...
+          {L('Searching for opponent...', 'Rakip aranıyor...', 'Suche nach Gegner...', "Recherche d'un adversaire...", 'Buscando rival...')}
         </motion.p>
         
         <button
@@ -413,7 +447,7 @@ const CoinFlipGame: React.FC<CoinFlipGameProps> = ({ onUseCredit, onShowAd, onPl
           }}
           className="mt-12 px-8 py-3 bg-slate-100 text-slate-500 rounded-full font-bold hover:bg-slate-200 transition-colors"
         >
-          Cancel
+          {t('common.cancel')}
         </button>
       </div>
     );
@@ -432,13 +466,13 @@ const CoinFlipGame: React.FC<CoinFlipGameProps> = ({ onUseCredit, onShowAd, onPl
           </div>
           {playerChoice && (gameState === 'flipping' || gameState === 'result') && (
             <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-600">
-              {playerChoice}
+              {sideLabel(playerChoice)}
             </span>
           )}
         </div>
 
         <div className="bg-amber-500 text-white px-4 py-1 rounded-full font-black text-sm shadow-sm mt-5">
-          ROUND {currentRound} / {totalRounds}
+          {L(`ROUND ${currentRound} / ${totalRounds}`, `TUR ${currentRound} / ${totalRounds}`, `RUNDE ${currentRound} / ${totalRounds}`, `MANCHE ${currentRound} / ${totalRounds}`, `RONDA ${currentRound} / ${totalRounds}`)}
         </div>
 
         <div className="flex flex-col items-center gap-1">
@@ -449,7 +483,7 @@ const CoinFlipGame: React.FC<CoinFlipGameProps> = ({ onUseCredit, onShowAd, onPl
           </div>
           {opponentChoice && (gameState === 'flipping' || gameState === 'result') && (
             <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-600">
-              {opponentChoice}
+              {sideLabel(opponentChoice)}
             </span>
           )}
         </div>
@@ -482,6 +516,33 @@ const CoinFlipGame: React.FC<CoinFlipGameProps> = ({ onUseCredit, onShowAd, onPl
               </div>
             </motion.div>
           </div>
+
+          {/* Live Multiplayer Choice Callout while Coin is Flipping */}
+          {mode === 'multi' && playerChoice && opponentChoice && (gameState === 'flipping' || gameState === 'result') && (
+            <motion.div
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="px-4 py-2 rounded-2xl bg-amber-50 border border-amber-200 shadow-sm text-center"
+            >
+              <div className="text-xs font-black text-amber-900 tracking-wide">
+                {isMyTurn
+                  ? L(
+                      `You picked ${sideLabel(playerChoice)} • ${opponentName} gets ${sideLabel(opponentChoice)}`,
+                      `Sen ${sideLabel(playerChoice)} seçtin • ${opponentName}: ${sideLabel(opponentChoice)}`,
+                      `Du wählst ${sideLabel(playerChoice)} • ${opponentName}: ${sideLabel(opponentChoice)}`,
+                      `Tu as choisi ${sideLabel(playerChoice)} • ${opponentName} : ${sideLabel(opponentChoice)}`,
+                      `Elegiste ${sideLabel(playerChoice)} • ${opponentName}: ${sideLabel(opponentChoice)}`
+                    )
+                  : L(
+                      `${opponentName} picked ${sideLabel(opponentChoice)} • You win on: ${sideLabel(playerChoice)}`,
+                      `${opponentName} ${sideLabel(opponentChoice)} seçti • Kazanman için: ${sideLabel(playerChoice)}`,
+                      `${opponentName} wählte ${sideLabel(opponentChoice)} • Du gewinnst bei: ${sideLabel(playerChoice)}`,
+                      `${opponentName} a choisi ${sideLabel(opponentChoice)} • Tu gagnes sur : ${sideLabel(playerChoice)}`,
+                      `${opponentName} eligió ${sideLabel(opponentChoice)} • Ganas con: ${sideLabel(playerChoice)}`
+                    )}
+              </div>
+            </motion.div>
+          )}
         </div>
 
         <AnimatePresence mode="wait">
@@ -499,18 +560,18 @@ const CoinFlipGame: React.FC<CoinFlipGameProps> = ({ onUseCredit, onShowAd, onPl
                     onClick={() => handleChoice('heads')}
                     className="px-8 py-4 bg-white rounded-2xl shadow-xl border-2 border-slate-50 hover:border-amber-400 hover:scale-105 transition-all font-black text-slate-700 uppercase tracking-widest"
                   >
-                    Heads
+                    {t('game.heads')}
                   </button>
                   <button
                     onClick={() => handleChoice('tails')}
                     className="px-8 py-4 bg-white rounded-2xl shadow-xl border-2 border-slate-50 hover:border-amber-400 hover:scale-105 transition-all font-black text-slate-700 uppercase tracking-widest"
                   >
-                    Tails
+                    {t('game.tails')}
                   </button>
                 </div>
               ) : (
                 <div className="text-white font-bold text-sm bg-slate-900/50 px-6 py-3 rounded-full backdrop-blur-sm uppercase tracking-widest">
-                  {opponentName} is choosing...
+                  {L(`${opponentName} is choosing...`, `${opponentName} seçiyor...`, `${opponentName} wählt...`, `${opponentName} choisit...`, `${opponentName} está eligiendo...`)}
                 </div>
               )}
             </motion.div>
@@ -536,8 +597,11 @@ const CoinFlipGame: React.FC<CoinFlipGameProps> = ({ onUseCredit, onShowAd, onPl
                   roundWinner === 'player' ? 'text-emerald-500' : 
                   roundWinner === 'opponent' ? 'text-red-500' : 'text-slate-400'
                 }`}>
-                  {roundWinner === 'player' ? `${user?.name || 'You'} Won!` : 
-                   roundWinner === 'opponent' ? (mode === 'single' ? 'YOU LOST!' : `${opponentName} Won!`) : 'Draw!'}
+                  {roundWinner === 'player'
+                    ? L(`${user?.name || 'You'} Won!`, `${user?.name || 'Sen'} Kazandın!`, `${user?.name || 'Du'} gewinnst!`, `${user?.name || 'Toi'} gagne !`, `¡${user?.name || 'Tú'} ganaste!`)
+                    : roundWinner === 'opponent'
+                    ? (mode === 'single' ? t('common.youLose') : L(`${opponentName} Won!`, `${opponentName} Kazandı!`, `${opponentName} gewinnt!`, `${opponentName} gagne !`, `¡${opponentName} ganó!`))
+                    : t('common.draw')}
                 </div>
               </motion.div>
             </motion.div>
@@ -555,11 +619,15 @@ const CoinFlipGame: React.FC<CoinFlipGameProps> = ({ onUseCredit, onShowAd, onPl
                   {playerScore > opponentScore ? '🏆' : playerScore < opponentScore ? '💀' : '🤝'}
                 </div>
                 <h2 className="text-xl font-black text-slate-900 mb-1 uppercase">
-                  {playerScore > opponentScore ? 'Victory!' : playerScore < opponentScore ? (mode === 'single' ? 'YOU LOST!' : 'Defeat!') : 'It\'s a Tie!'}
+                  {playerScore > opponentScore
+                    ? L('Victory!', 'Zafer!', 'Sieg!', 'Victoire !', '¡Victoria!')
+                    : playerScore < opponentScore
+                    ? (mode === 'single' ? t('common.youLose') : L('Defeat!', 'Yenilgi!', 'Niederlage!', 'Défaite !', '¡Derrota!'))
+                    : t('common.draw')}
                 </h2>
                 <div className="flex items-center gap-4 my-4">
                   <div className="text-center">
-                    <div className="text-[10px] font-bold text-slate-400 uppercase">You</div>
+                    <div className="text-[10px] font-bold text-slate-400 uppercase">{t('common.you')}</div>
                     <div className="text-2xl font-black text-amber-500">{playerScore}</div>
                   </div>
                   <div className="text-xl font-black text-slate-200">-</div>
@@ -575,7 +643,7 @@ const CoinFlipGame: React.FC<CoinFlipGameProps> = ({ onUseCredit, onShowAd, onPl
                       className="w-full py-3 bg-amber-500 text-white rounded-xl font-black text-base shadow-lg shadow-amber-100 hover:bg-amber-600 transition-all active:scale-95 flex items-center justify-center gap-2"
                     >
                       <RotateCcw size={18} />
-                      BACK TO MENU
+                      {t('common.mainMenu')}
                     </button>
                   ) : (
                     <button
@@ -583,17 +651,17 @@ const CoinFlipGame: React.FC<CoinFlipGameProps> = ({ onUseCredit, onShowAd, onPl
                       className="w-full py-3 bg-amber-500 text-white rounded-xl font-black text-base shadow-lg shadow-amber-100 hover:bg-amber-600 transition-all active:scale-95 flex items-center justify-center gap-2"
                     >
                       <RotateCcw size={18} />
-                      PLAY AGAIN
+                      {t('common.playAgain')}
                     </button>
                   )}
                   <button
                     onClick={resetToSetup}
                     className="w-full py-1.5 text-slate-400 font-bold text-xs hover:text-slate-600 transition-colors"
                   >
-                    Change Mode
+                    {L('Change Mode', 'Modu Değiştir', 'Modus ändern', 'Changer de mode', 'Cambiar modo')}
                   </button>
                   <div className="pt-2">
-                    <ShareResult gameName="Coin Flip" />
+                    <ShareResult gameName={getGameTitle('coin-flip')} />
                   </div>
                 </div>
               </div>

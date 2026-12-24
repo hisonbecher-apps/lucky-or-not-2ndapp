@@ -4,6 +4,7 @@ import { RotateCcw, Sparkles, Heart } from 'lucide-react';
 import { triggerConfetti } from '../utils/confetti';
 
 import { useAppContext } from '../context/AppContext';
+import { pickLang } from '../i18n/translations';
 import ShareResult from './ShareResult';
 
 interface DaisyLoveGameProps {
@@ -90,7 +91,8 @@ const DaisyPreview: React.FC<{ size?: 'sm' | 'md' }> = ({ size = 'md' }) => {
 };
 
 const DaisyLoveGame: React.FC<DaisyLoveGameProps> = ({ onUseCredit, onShowAd }) => {
-  const { playClick, playWin, playLose, recordGameResult, stopAllGameSounds } = useAppContext();
+  const { playClick, playWin, playLose, recordGameResult, stopAllGameSounds, language, t, getGameTitle } = useAppContext();
+  const L = <T,>(en: T, tr: T, de: T, fr: T, es: T) => pickLang(language, { en, tr, de, fr, es });
   const [petals, setPetals] = useState<number>(11);
   const [pluckedIndices, setPluckedIndices] = useState<number[]>([]);
   const [gameState, setGameState] = useState<'setup' | 'idle' | 'playing' | 'result'>('setup');
@@ -140,7 +142,7 @@ const DaisyLoveGame: React.FC<DaisyLoveGameProps> = ({ onUseCredit, onShowAd }) 
     setPluckedIndices([]);
     setBursts([]);
     setLastIsLove(null);
-    setLastMessage('Tap a petal to begin...');
+    setLastMessage(L('Tap a petal to begin...', 'Başlamak için bir yaprağa dokun...', 'Tippe auf ein Blütenblatt...', 'Touche un pétale pour commencer...', 'Toca un pétalo para empezar...'));
   };
 
   const pluckPetal = (meta: PetalMeta) => {
@@ -153,8 +155,18 @@ const DaisyLoveGame: React.FC<DaisyLoveGameProps> = ({ onUseCredit, onShowAd }) 
 
     const isLovesMe = newPluckedIndices.length % 2 !== 0;
     setLastIsLove(isLovesMe);
-    const subject = targetGender === 'male' ? 'He' : 'She';
-    setLastMessage(isLovesMe ? `${subject} loves me...` : `${subject} loves me not...`);
+    const subjectEn = targetGender === 'male' ? 'He' : 'She';
+    const subjectDe = targetGender === 'male' ? 'Er' : 'Sie';
+    const subjectFr = targetGender === 'male' ? 'Il' : 'Elle';
+    setLastMessage(
+      L(
+        isLovesMe ? `${subjectEn} loves me...` : `${subjectEn} loves me not...`,
+        isLovesMe ? 'Seviyor...' : 'Sevmiyor...',
+        isLovesMe ? `${subjectDe} liebt mich...` : `${subjectDe} liebt mich nicht...`,
+        isLovesMe ? `${subjectFr} m'aime...` : `${subjectFr} ne m'aime pas...`,
+        isLovesMe ? 'Me quiere...' : 'No me quiere...'
+      )
+    );
 
     // Subtle organic spring recoil opposite the plucked petal (without remounting petals!)
     const rad = (meta.angle * Math.PI) / 180;
@@ -263,7 +275,7 @@ const DaisyLoveGame: React.FC<DaisyLoveGameProps> = ({ onUseCredit, onShowAd }) 
             >
               <DaisyPreview size="sm" />
               <h2 className="text-xl font-black text-slate-500 uppercase tracking-[0.2em] mb-6 mt-1">
-                You are looking for
+                {L('You are looking for', 'Kimin için bakıyorsun?', 'Für wen schaust du?', 'Pour qui cherches-tu ?', '¿Por quién preguntas?')}
               </h2>
               <div className="flex gap-6 justify-center">
                 <button
@@ -274,7 +286,7 @@ const DaisyLoveGame: React.FC<DaisyLoveGameProps> = ({ onUseCredit, onShowAd }) 
                     ♂️
                   </div>
                   <span className="font-black text-slate-500 group-hover:text-blue-500 uppercase text-xs tracking-widest">
-                    Male
+                    {L('Male', 'Erkek', 'Mann', 'Homme', 'Hombre')}
                   </span>
                 </button>
                 <button
@@ -285,7 +297,7 @@ const DaisyLoveGame: React.FC<DaisyLoveGameProps> = ({ onUseCredit, onShowAd }) 
                     ♀️
                   </div>
                   <span className="font-black text-slate-500 group-hover:text-pink-500 uppercase text-xs tracking-widest">
-                    Female
+                    {L('Female', 'Kadın', 'Frau', 'Femme', 'Mujer')}
                   </span>
                 </button>
               </div>
@@ -300,25 +312,31 @@ const DaisyLoveGame: React.FC<DaisyLoveGameProps> = ({ onUseCredit, onShowAd }) 
             >
               <DaisyPreview size="md" />
               <h2 className="text-2xl font-black text-slate-800 uppercase tracking-widest mb-2 mt-2">
-                Daisy Love
+                {getGameTitle('daisy-love')}
               </h2>
               <p className="text-slate-500 font-medium mb-8 max-w-xs">
-                Does {targetGender === 'male' ? 'he' : 'she'} love you? Pluck the petals to find out.
+                {L(
+                  `Does ${targetGender === 'male' ? 'he' : 'she'} love you? Pluck the petals to find out.`,
+                  'Seni seviyor mu? Öğrenmek için yaprakları kopar.',
+                  `Liebt ${targetGender === 'male' ? 'er' : 'sie'} dich? Zupf die Blütenblätter, um es herauszufinden.`,
+                  `${targetGender === 'male' ? "T'aime-t-il" : "T'aime-t-elle"} ? Effeuille la marguerite pour le savoir.`,
+                  `¿Te quiere ${targetGender === 'male' ? 'él' : 'ella'}? Quita los pétalos para descubrirlo.`
+                )}
               </p>
               <button
                 onClick={startPlaying}
                 className="px-12 py-4 bg-gradient-to-r from-amber-400 to-yellow-400 hover:from-amber-500 hover:to-yellow-500 text-slate-900 rounded-full font-black text-xl shadow-xl shadow-amber-200/70 transition-all active:scale-95"
               >
-                START PLUCKING
+                {L('START PLUCKING', 'KOPARMAYA BAŞLA', 'JETZT ZUPFEN', 'COMMENCER', 'EMPEZAR')}
               </button>
               <p className="mt-4 text-slate-400 font-bold text-xs uppercase tracking-widest">
-                Costs 1 Credit
+                {t('common.costs1Credit')}
               </p>
               <button
                 onClick={() => setGameState('setup')}
                 className="mt-4 text-[10px] font-black text-slate-400 uppercase tracking-widest hover:text-slate-600 transition-colors"
               >
-                Change Gender
+                {L('Change Gender', 'Cinsiyeti Değiştir', 'Geschlecht ändern', 'Changer de genre', 'Cambiar género')}
               </button>
             </motion.div>
           ) : (
@@ -359,12 +377,20 @@ const DaisyLoveGame: React.FC<DaisyLoveGameProps> = ({ onUseCredit, onShowAd }) 
                     <span className="text-lg sm:text-xl font-black uppercase tracking-tight">
                       {gameState === 'result'
                         ? finalWon
-                          ? targetGender === 'male'
-                            ? 'HE LOVES YOU!'
-                            : 'SHE LOVES YOU!'
-                          : targetGender === 'male'
-                          ? 'HE LOVES YOU NOT'
-                          : 'SHE LOVES YOU NOT'
+                          ? L(
+                              targetGender === 'male' ? 'HE LOVES YOU!' : 'SHE LOVES YOU!',
+                              'SENİ SEVİYOR!',
+                              targetGender === 'male' ? 'ER LIEBT DICH!' : 'SIE LIEBT DICH!',
+                              targetGender === 'male' ? "IL T'AIME !" : "ELLE T'AIME !",
+                              '¡TE QUIERE!'
+                            )
+                          : L(
+                              targetGender === 'male' ? 'HE LOVES YOU NOT' : 'SHE LOVES YOU NOT',
+                              'SENİ SEVMİYOR',
+                              targetGender === 'male' ? 'ER LIEBT DICH NICHT' : 'SIE LIEBT DICH NICHT',
+                              targetGender === 'male' ? "IL NE T'AIME PAS" : "ELLE NE T'AIME PAS",
+                              'NO TE QUIERE'
+                            )
                         : lastMessage}
                     </span>
                   </motion.div>
@@ -621,7 +647,15 @@ const DaisyLoveGame: React.FC<DaisyLoveGameProps> = ({ onUseCredit, onShowAd }) 
                   animate={{ opacity: 1 }}
                   className="mt-1 flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-emerald-700/60"
                 >
-                  <span>{remainingPetals} {remainingPetals === 1 ? 'petal' : 'petals'} left</span>
+                  <span>
+                    {L(
+                      `${remainingPetals} ${remainingPetals === 1 ? 'petal' : 'petals'} left`,
+                      `${remainingPetals} yaprak kaldı`,
+                      `Noch ${remainingPetals} ${remainingPetals === 1 ? 'Blatt' : 'Blätter'}`,
+                      `${remainingPetals} ${remainingPetals === 1 ? 'pétale restant' : 'pétales restants'}`,
+                      `${remainingPetals === 1 ? 'Queda 1 pétalo' : `Quedan ${remainingPetals} pétalos`}`
+                    )}
+                  </span>
                 </motion.div>
               )}
 
@@ -634,10 +668,10 @@ const DaisyLoveGame: React.FC<DaisyLoveGameProps> = ({ onUseCredit, onShowAd }) 
                     className="flex items-center gap-2 bg-white/90 text-slate-700 px-8 py-3 rounded-full font-bold shadow-md border border-slate-100 hover:bg-white hover:scale-105 transition-all active:scale-95"
                   >
                     <RotateCcw size={18} />
-                    Try Again
+                    {t('common.tryAgain')}
                   </motion.button>
                   <div className="w-full max-w-[200px]">
-                    <ShareResult gameName="Daisy Love" />
+                    <ShareResult gameName={getGameTitle('daisy-love')} />
                   </div>
                 </div>
               )}

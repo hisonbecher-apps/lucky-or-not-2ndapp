@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { ArrowLeft, Settings as SettingsIcon, Plus } from 'lucide-react';
+import { ArrowLeft, Settings as SettingsIcon, Plus, Gem } from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
 import DetailedClover from './DetailedClover';
+import VipAvatar from './VipAvatar';
+import FlagIcon from './FlagIcon';
 import { getAvatarUrl } from '../lib/avatarUtils';
 
 interface GlobalHeaderProps {
@@ -19,22 +21,22 @@ interface GlobalHeaderProps {
 const GlobalHeader: React.FC<GlobalHeaderProps> = ({
   showBack, onBack, showSettings, onOpenSettings, onOpenProfile, onOpenShop, isTransparent, bgImage, bgColor
 }) => {
-  const { user, credits, selectedAvatarIndex, lastCreditUpdate, creditRegenActive } = useAppContext();
+  const { user, credits, gems, selectedAvatarIndex, lastCreditUpdate, creditRegenActive, creditRegenCap, creditRegenMs, isPremiumActive, setShopModalOpen, language, setLanguage, playClick } = useAppContext();
   const [timeText, setTimeText] = useState('');
 
   useEffect(() => {
-    const isRegenRunning = Boolean(creditRegenActive) || credits <= 0;
-    if (credits >= 15 || !isRegenRunning || !lastCreditUpdate) {
+    const isRegenRunning = isPremiumActive
+      ? credits < creditRegenCap
+      : credits <= 0 && Boolean(creditRegenActive || lastCreditUpdate);
+    if (credits >= creditRegenCap || !isRegenRunning || !lastCreditUpdate) {
       setTimeText('');
       return;
     }
 
-    const REGEN_TIME = 30 * 60 * 1000;
-
     const updateTimer = () => {
       const now = Date.now();
       const elapsed = now - (lastCreditUpdate || now);
-      const remaining = REGEN_TIME - elapsed;
+      const remaining = creditRegenMs - elapsed;
 
       if (remaining <= 0) {
         setTimeText('00:00');
@@ -50,7 +52,7 @@ const GlobalHeader: React.FC<GlobalHeaderProps> = ({
     const interval = setInterval(updateTimer, 1000);
 
     return () => clearInterval(interval);
-  }, [credits, lastCreditUpdate, creditRegenActive]);
+  }, [credits, lastCreditUpdate, creditRegenActive, creditRegenCap, creditRegenMs, isPremiumActive]);
 
   return (
     <div 
@@ -60,11 +62,14 @@ const GlobalHeader: React.FC<GlobalHeaderProps> = ({
       <div className="flex items-center gap-3">
         <button 
           onClick={onOpenProfile}
-          className="w-[52px] h-[52px] bg-white rounded-2xl overflow-hidden border-2 border-emerald-100 shadow-sm active:scale-90 transition-transform shrink-0"
+          className={`relative w-[52px] h-[52px] bg-white rounded-2xl overflow-hidden shadow-sm active:scale-90 transition-transform shrink-0 ${
+            isPremiumActive ? 'border-2 border-amber-400 ring-2 ring-amber-300/45 shadow-amber-300/40' : 'border-2 border-emerald-100'
+          }`}
         >
-          <img 
-            src={getAvatarUrl(selectedAvatarIndex)} 
-            alt="Avatar" 
+          <VipAvatar
+            avatarSrc={getAvatarUrl(selectedAvatarIndex)}
+            isPremium={isPremiumActive}
+            alt="Avatar"
             className="w-full h-full object-cover"
           />
         </button>
@@ -78,29 +83,74 @@ const GlobalHeader: React.FC<GlobalHeaderProps> = ({
               {user.name}
             </button>
           )}
-          <div className="flex items-center gap-2 bg-emerald-200 px-3 py-1 rounded-full shadow-sm border border-black relative shrink-0">
-            <DetailedClover size={20} className="text-emerald-700 shrink-0" />
-            <span className="font-black text-sm text-slate-800 leading-none">{credits}</span>
-            {onOpenShop && (
+          <div className="flex items-center gap-1.5">
+            <div className="relative shrink-0">
+              <div className="flex items-center gap-2 bg-emerald-200 px-3 py-1 rounded-full shadow-sm border border-black shrink-0">
+                <DetailedClover size={20} className="text-emerald-700 shrink-0" />
+                <span className="font-black text-sm text-slate-800 leading-none tabular-nums">{credits}</span>
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (onOpenShop) onOpenShop();
+                    else setShopModalOpen(true);
+                  }}
+                  aria-label="Open shop"
+                  className="ml-0.5 w-5 h-5 bg-amber-400 rounded-full flex items-center justify-center text-white shadow-sm hover:bg-amber-500 transition-colors active:scale-90 shrink-0"
+                >
+                  <Plus size={12} strokeWidth={4} />
+                </button>
+              </div>
+              {timeText && (
+                <div className="absolute top-full left-1/2 -translate-x-1/2 mt-1 px-2.5 py-0.5 rounded-full bg-white/95 border border-rose-300 shadow-sm pointer-events-none">
+                  <span className="text-[10px] font-black text-rose-600 tracking-tight leading-none tabular-nums block whitespace-nowrap">
+                    +1 • {timeText}
+                  </span>
+                </div>
+              )}
+            </div>
+            {gems > 0 && (
               <button
+                type="button"
                 onClick={(e) => {
                   e.stopPropagation();
-                  onOpenShop();
+                  setShopModalOpen(true);
                 }}
-                className="ml-0.5 w-5 h-5 bg-amber-400 rounded-full flex items-center justify-center text-white shadow-sm hover:bg-amber-500 transition-colors active:scale-90 shrink-0"
+                className="flex items-center gap-1 bg-sky-100 hover:bg-sky-200 px-2.5 py-1 rounded-full shadow-sm border border-sky-300 active:scale-95 transition-all shrink-0"
               >
-                <Plus size={12} strokeWidth={4} />
+                <Gem size={14} className="text-sky-600 shrink-0" />
+                <span className="font-black text-xs text-sky-900 leading-none">{gems}</span>
               </button>
-            )}
-            {timeText && (
-              <span className="text-[10px] font-black text-red-500 ml-1 tracking-tight leading-none animate-pulse shrink-0 tabular-nums">
-                {timeText}
-              </span>
             )}
           </div>
         </div>
       </div>
       <div className="flex items-center gap-2 shrink-0">
+        {showSettings && (
+          <button
+            type="button"
+            onClick={() => {
+              playClick();
+              const order = ['en', 'tr', 'de', 'fr', 'es'] as const;
+              const next = order[(order.indexOf(language) + 1) % order.length];
+              setLanguage(next);
+            }}
+            aria-label="Toggle language"
+            title={
+              language === 'en'
+                ? 'English (US) → Türkçe'
+                : language === 'tr'
+                ? 'Türkçe → Deutsch'
+                : language === 'de'
+                ? 'Deutsch → Français'
+                : language === 'fr'
+                ? 'Français → Español'
+                : 'Español → English (US)'
+            }
+            className="w-10 h-10 bg-white rounded-full shadow-sm border border-slate-100 hover:border-emerald-200 active:scale-90 transition-all flex items-center justify-center p-1.5"
+          >
+            <FlagIcon lang={language} className="w-7 h-7" />
+          </button>
+        )}
         {showSettings && onOpenSettings && (
           <button
             onClick={onOpenSettings}

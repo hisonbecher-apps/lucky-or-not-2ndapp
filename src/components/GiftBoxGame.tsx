@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { RotateCcw, Sparkles, X, Trophy } from 'lucide-react';
+import { RotateCcw, Sparkles, X, Trophy, Crown } from 'lucide-react';
 import { triggerConfetti } from '../utils/confetti';
 import { GIFT_ITEMS, GiftItem } from '../types';
 import { useAppContext } from '../context/AppContext';
@@ -46,14 +46,135 @@ const RARITY_STYLES: Record<GiftItem['rarity'], { badge: string; bg: string; glo
   },
 };
 
+const GIFT_TR_LABELS: Record<string, string> = {
+  Diamond: 'Elmas',
+  'Money Bag': 'Para Çuvalı',
+  'Sports Car': 'Spor Araba',
+  Mansion: 'Malikane',
+  'Luxury Watch': 'Lüks Saat',
+  'Latest Phone': 'Son Model Telefon',
+  'Pizza Party': 'Pizza Partisi',
+  'Teddy Bear': 'Oyuncak Ayı',
+  'Chocolate Box': 'Çikolata Kutusu',
+  'Plane Ticket': 'Uçak Bileti',
+  'Game Console': 'Oyun Konsolu',
+  Bicycle: 'Bisiklet',
+  Sneakers: 'Spor Ayakkabı',
+  Guitar: 'Gitar',
+  'Diamond Ring': 'Elmas Yüzük',
+  'Ice Cream': 'Dondurma',
+};
+
+const GIFT_DE_LABELS: Record<string, string> = {
+  Diamond: 'Diamant',
+  'Money Bag': 'Geldsack',
+  'Sports Car': 'Sportwagen',
+  Mansion: 'Villa',
+  'Luxury Watch': 'Luxusuhr',
+  'Latest Phone': 'Neuestes Smartphone',
+  'Pizza Party': 'Pizza-Party',
+  'Teddy Bear': 'Teddybär',
+  'Chocolate Box': 'Pralinenschachtel',
+  'Plane Ticket': 'Flugticket',
+  'Game Console': 'Spielkonsole',
+  Bicycle: 'Fahrrad',
+  Sneakers: 'Sneaker',
+  Guitar: 'Gitarre',
+  'Diamond Ring': 'Diamantring',
+  'Ice Cream': 'Eiscreme',
+};
+
+const GIFT_FR_LABELS: Record<string, string> = {
+  Diamond: 'Diamant',
+  'Money Bag': "Sac d'argent",
+  'Sports Car': 'Voiture de sport',
+  Mansion: 'Manoir',
+  'Luxury Watch': 'Montre de luxe',
+  'Latest Phone': 'Dernier smartphone',
+  'Pizza Party': 'Soirée pizza',
+  'Teddy Bear': 'Ours en peluche',
+  'Chocolate Box': 'Boîte de chocolats',
+  'Plane Ticket': "Billet d'avion",
+  'Game Console': 'Console de jeu',
+  Bicycle: 'Vélo',
+  Sneakers: 'Baskets',
+  Guitar: 'Guitare',
+  'Diamond Ring': 'Bague en diamant',
+  'Ice Cream': 'Glace',
+};
+
+const GIFT_ES_LABELS: Record<string, string> = {
+  Diamond: 'Diamante',
+  'Money Bag': 'Bolsa de Dinero',
+  'Sports Car': 'Auto Deportivo',
+  Mansion: 'Mansión',
+  'Luxury Watch': 'Reloj de Lujo',
+  'Latest Phone': 'Teléfono Nuevo',
+  'Pizza Party': 'Fiesta de Pizza',
+  'Teddy Bear': 'Oso de Peluche',
+  'Chocolate Box': 'Caja de Chocolates',
+  'Plane Ticket': 'Boleto de Avión',
+  'Game Console': 'Consola de Juegos',
+  Bicycle: 'Bicicleta',
+  Sneakers: 'Zapatillas',
+  Guitar: 'Guitarra',
+  'Diamond Ring': 'Anillo de Diamante',
+  'Ice Cream': 'Helado',
+};
+
+const RARITY_LABELS: Record<'en' | 'tr' | 'de' | 'fr' | 'es', Record<GiftItem['rarity'], string>> = {
+  en: {
+    legendary: 'legendary Reward',
+    epic: 'epic Reward',
+    rare: 'rare Reward',
+    common: 'common Reward',
+  },
+  tr: {
+    legendary: 'Efsanevi Ödül',
+    epic: 'Epik Ödül',
+    rare: 'Nadir Ödül',
+    common: 'Sıradan Ödül',
+  },
+  de: {
+    legendary: 'Legendärer Preis',
+    epic: 'Epischer Preis',
+    rare: 'Seltener Preis',
+    common: 'Gewöhnlicher Preis',
+  },
+  fr: {
+    legendary: 'Prix Légendaire',
+    epic: 'Prix Épique',
+    rare: 'Prix Rare',
+    common: 'Prix Commun',
+  },
+  es: {
+    legendary: 'Premio Legendario',
+    epic: 'Premio Épico',
+    rare: 'Premio Raro',
+    common: 'Premio Común',
+  },
+};
+
 const GiftBoxGame: React.FC<GiftBoxGameProps> = ({ onUseCredit, onShowAd }) => {
-  const { playClick, playWin, playJackpot, stopAllGameSounds, getDailyPlays, incrementDailyPlays } = useAppContext();
+  const { playClick, playWin, playJackpot, stopAllGameSounds, getDailyPlays, incrementDailyPlays, isPremiumActive, setPremiumModalOpen, t, language } = useAppContext();
+  const getGiftLabel = (label: string) =>
+    language === 'tr'
+      ? (GIFT_TR_LABELS[label] || label)
+      : language === 'de'
+      ? (GIFT_DE_LABELS[label] || label)
+      : language === 'fr'
+      ? (GIFT_FR_LABELS[label] || label)
+      : language === 'es'
+      ? (GIFT_ES_LABELS[label] || label)
+      : label;
   const [gameState, setGameState] = useState<GameState>('idle');
   const [revealedGift, setRevealedGift] = useState<GiftItem | null>(null);
   const [isNewDiscovery, setIsNewDiscovery] = useState(false);
+  const [hasAdEntry, setHasAdEntry] = useState(false);
 
   const [showAdPrompt, setShowAdPrompt] = useState(false);
   const [showCollection, setShowCollection] = useState(false);
+  const [fullscreenGift, setFullscreenGift] = useState<GiftItem | null>(null);
   const [isAdLoading, setIsAdLoading] = useState(false);
   const [playCount, setPlayCount] = useState(0);
 
@@ -68,6 +189,7 @@ const GiftBoxGame: React.FC<GiftBoxGameProps> = ({ onUseCredit, onShowAd }) => {
 
   const fallbackTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const hasRevealedRef = useRef(false);
+  const lastGiftLabelRef = useRef<string | null>(null);
 
   useEffect(() => {
     return () => {
@@ -78,7 +200,9 @@ const GiftBoxGame: React.FC<GiftBoxGameProps> = ({ onUseCredit, onShowAd }) => {
   const handleBoxClick = () => {
     if (gameState !== 'idle') return;
 
-    if (!onUseCredit()) {
+    if (hasAdEntry) {
+      setHasAdEntry(false);
+    } else if (!onUseCredit()) {
       onShowAd();
       return;
     }
@@ -88,7 +212,11 @@ const GiftBoxGame: React.FC<GiftBoxGameProps> = ({ onUseCredit, onShowAd }) => {
     setGameState('opening');
     setPlayCount(prev => prev + 1);
 
-    const randomGift = GIFT_ITEMS[Math.floor(Math.random() * GIFT_ITEMS.length)];
+    const giftPool = GIFT_ITEMS.length > 1
+      ? GIFT_ITEMS.filter(g => g.label !== lastGiftLabelRef.current)
+      : GIFT_ITEMS;
+    const randomGift = giftPool[Math.floor(Math.random() * giftPool.length)];
+    lastGiftLabelRef.current = randomGift.label;
     setRevealedGift(randomGift);
     incrementDailyPlays('gift-box');
   };
@@ -143,7 +271,7 @@ const GiftBoxGame: React.FC<GiftBoxGameProps> = ({ onUseCredit, onShowAd }) => {
 
   const resetGame = () => {
     const plays = getDailyPlays('gift-box');
-    if (plays >= 1) {
+    if (!isPremiumActive && plays >= 1) {
       setShowAdPrompt(true);
     } else {
       stopAllGameSounds();
@@ -159,6 +287,7 @@ const GiftBoxGame: React.FC<GiftBoxGameProps> = ({ onUseCredit, onShowAd }) => {
     if (reward) {
       setShowAdPrompt(false);
       stopAllGameSounds();
+      setHasAdEntry(true);
       setGameState('idle');
       setRevealedGift(null);
     }
@@ -179,7 +308,7 @@ const GiftBoxGame: React.FC<GiftBoxGameProps> = ({ onUseCredit, onShowAd }) => {
             className="w-full flex flex-col items-center"
           >
             <h2 className="text-2xl font-black text-slate-800 mb-2 uppercase tracking-widest text-center">
-              Pick a Box
+              {t('giftBox.pickBox')}
             </h2>
 
             <button
@@ -190,7 +319,7 @@ const GiftBoxGame: React.FC<GiftBoxGameProps> = ({ onUseCredit, onShowAd }) => {
               className="mb-6 inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-amber-50 border border-amber-200 text-amber-700 font-black text-xs uppercase tracking-wider hover:bg-amber-100 active:scale-95 transition-all"
             >
               <Trophy size={13} />
-              Collection: {collected.length} / {GIFT_ITEMS.length}
+              {t('luckyImage.collection', { count: collected.length, total: GIFT_ITEMS.length })}
             </button>
 
             <div className="flex flex-col items-center gap-5 w-full max-w-md">
@@ -242,7 +371,7 @@ const GiftBoxGame: React.FC<GiftBoxGameProps> = ({ onUseCredit, onShowAd }) => {
               </div>
             </div>
 
-            <p className="mt-6 text-slate-400 font-bold text-xs uppercase tracking-widest">Costs 1 Credit</p>
+            <p className="mt-6 text-slate-400 font-bold text-xs uppercase tracking-widest">{t('common.costs1Credit')}</p>
           </motion.div>
         )}
 
@@ -301,7 +430,7 @@ const GiftBoxGame: React.FC<GiftBoxGameProps> = ({ onUseCredit, onShowAd }) => {
                   animate={{ scale: 1, rotate: -8 }}
                   className="absolute top-4 right-4 z-20 px-3 py-1 rounded-full bg-amber-400 text-amber-950 font-black text-[10px] uppercase tracking-widest shadow-md"
                 >
-                  NEW!
+                  {t('common.new')}
                 </motion.div>
               )}
 
@@ -328,10 +457,10 @@ const GiftBoxGame: React.FC<GiftBoxGameProps> = ({ onUseCredit, onShowAd }) => {
               <span
                 className={`inline-block px-4 py-1 rounded-full border text-[11px] font-black uppercase tracking-[0.22em] mb-2 ${rarityStyle.badge}`}
               >
-                {revealedGift.rarity} Reward
+                {RARITY_LABELS[language][revealedGift.rarity]}
               </span>
               <h3 className="text-3xl font-black text-slate-800 uppercase tracking-tight">
-                {revealedGift.label}
+                {getGiftLabel(revealedGift.label)}
               </h3>
             </motion.div>
 
@@ -341,7 +470,7 @@ const GiftBoxGame: React.FC<GiftBoxGameProps> = ({ onUseCredit, onShowAd }) => {
                 className="flex items-center justify-center gap-2 bg-slate-100 text-slate-600 px-8 py-3 rounded-full font-bold hover:bg-slate-200 transition-colors w-full"
               >
                 <RotateCcw size={18} />
-                Try Another Box
+                {t('giftBox.tryAnother')}
               </button>
               <div className="w-full">
                 <ShareResult gameName="Gift Box" />
@@ -372,7 +501,7 @@ const GiftBoxGame: React.FC<GiftBoxGameProps> = ({ onUseCredit, onShowAd }) => {
                 <div className="flex items-center gap-2">
                   <Trophy size={18} className="text-amber-500" />
                   <h3 className="font-black text-slate-800 uppercase tracking-wider text-sm">
-                    Gift Collection ({collected.length}/{GIFT_ITEMS.length})
+                    {t('giftBox.collectionTitle', { count: collected.length, total: GIFT_ITEMS.length })}
                   </h3>
                 </div>
                 <button
@@ -386,12 +515,20 @@ const GiftBoxGame: React.FC<GiftBoxGameProps> = ({ onUseCredit, onShowAd }) => {
                 {GIFT_ITEMS.map(item => {
                   const unlocked = collected.includes(item.label);
                   return (
-                    <div
+                    <button
                       key={item.label}
-                      className={`p-2 rounded-2xl border flex flex-col items-center justify-center text-center gap-1 ${
+                      type="button"
+                      disabled={!unlocked}
+                      onClick={() => {
+                        if (unlocked) {
+                          playClick();
+                          setFullscreenGift(item);
+                        }
+                      }}
+                      className={`p-2 rounded-2xl border flex flex-col items-center justify-center text-center gap-1 transition-transform ${
                         unlocked
-                          ? 'bg-amber-50/60 border-amber-200'
-                          : 'bg-slate-50 border-slate-100 opacity-45 grayscale'
+                          ? 'bg-amber-50/60 border-amber-200 cursor-zoom-in hover:scale-105 active:scale-95'
+                          : 'bg-slate-50 border-slate-100 opacity-45 grayscale cursor-default'
                       }`}
                     >
                       <div className="w-10 h-10 flex items-center justify-center">
@@ -406,12 +543,52 @@ const GiftBoxGame: React.FC<GiftBoxGameProps> = ({ onUseCredit, onShowAd }) => {
                         )}
                       </div>
                       <span className="text-[9px] font-bold text-slate-600 leading-tight truncate w-full">
-                        {unlocked ? item.label : 'Locked'}
+                        {unlocked ? getGiftLabel(item.label) : t('common.locked')}
                       </span>
-                    </div>
+                    </button>
                   );
                 })}
               </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Tap-to-Fullscreen Gift Lightbox (Phone-screen frame, tap anywhere to return) */}
+      <AnimatePresence>
+        {fullscreenGift && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => {
+              playClick();
+              setFullscreenGift(null);
+            }}
+            className="fixed inset-0 z-[260] bg-black/75 backdrop-blur-sm flex items-center justify-center sm:p-4 cursor-zoom-out"
+          >
+            <motion.div
+              initial={{ scale: 0.92, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.94, opacity: 0 }}
+              transition={{ type: 'spring', stiffness: 300, damping: 24 }}
+              className="relative w-full max-w-md h-full sm:h-[94vh] sm:rounded-[2.4rem] overflow-hidden bg-slate-950/95 shadow-2xl sm:border sm:border-white/15 flex flex-col items-center justify-center p-6 text-center"
+            >
+              <div className="w-72 h-72 rounded-[2.2rem] bg-white/10 border-4 border-amber-300/70 p-6 flex items-center justify-center shadow-2xl mb-5">
+                <img
+                  src={fullscreenGift.image}
+                  alt={getGiftLabel(fullscreenGift.label)}
+                  className="w-full h-full object-contain drop-shadow-2xl"
+                />
+              </div>
+              <span
+                className={`inline-block px-3.5 py-1 rounded-full border text-[11px] font-black uppercase tracking-widest mb-2 ${RARITY_STYLES[fullscreenGift.rarity].badge}`}
+              >
+                {RARITY_LABELS[language][fullscreenGift.rarity]}
+              </span>
+              <h3 className="text-2xl font-black text-white uppercase tracking-tight">
+                {getGiftLabel(fullscreenGift.label)}
+              </h3>
             </motion.div>
           </motion.div>
         )}
@@ -444,9 +621,9 @@ const GiftBoxGame: React.FC<GiftBoxGameProps> = ({ onUseCredit, onShowAd }) => {
                 <div className="w-16 h-16 bg-blue-100 rounded-2xl flex items-center justify-center mx-auto mb-4 text-blue-500 text-3xl">
                   🎁
                 </div>
-                <h3 className="text-xl font-black text-slate-800 mb-2">Daily Limit Reached</h3>
+                <h3 className="text-xl font-black text-slate-800 mb-2">{t('luckyImage.limitTitle')}</h3>
                 <p className="text-slate-500 font-medium text-sm">
-                  1 daily play allowed. Watch an ad to replay?
+                  {t('giftBox.limitDesc')}
                 </p>
               </div>
 
@@ -456,14 +633,26 @@ const GiftBoxGame: React.FC<GiftBoxGameProps> = ({ onUseCredit, onShowAd }) => {
                   disabled={isAdLoading}
                   className="w-full py-4 bg-blue-500 text-white rounded-2xl font-bold flex items-center justify-center gap-2 shadow-lg shadow-blue-500/30 active:scale-95 transition-transform disabled:opacity-50"
                 >
-                  {isAdLoading ? 'Loading...' : 'Watch Ad to Replay'}
+                  {isAdLoading ? t('common.loading') : t('luckyImage.watch1Ad')}
+                </button>
+                <button
+                  onClick={() => {
+                    playClick();
+                    setShowAdPrompt(false);
+                    setPremiumModalOpen(true);
+                  }}
+                  disabled={isAdLoading}
+                  className="w-full py-3.5 bg-gradient-to-r from-amber-400 to-yellow-400 text-amber-950 rounded-2xl font-black text-sm flex items-center justify-center gap-2 shadow-md active:scale-95 transition-transform"
+                >
+                  <Crown size={16} />
+                  {t('luckyImage.goVip')}
                 </button>
                 <button
                   onClick={() => setShowAdPrompt(false)}
                   disabled={isAdLoading}
-                  className="w-full py-4 bg-slate-100 text-slate-600 rounded-2xl font-bold flex items-center justify-center gap-2 active:scale-95 transition-transform"
+                  className="w-full py-3.5 bg-slate-100 text-slate-600 rounded-2xl font-bold flex items-center justify-center gap-2 active:scale-95 transition-transform"
                 >
-                  Main Menu
+                  {t('common.cancel')}
                 </button>
               </div>
             </motion.div>

@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { Play, RotateCcw, Plus, Trash2, Sparkles, Check } from 'lucide-react';
 import { triggerConfetti } from '../utils/confetti';
 import { useAppContext } from '../context/AppContext';
+import { pickLang } from '../i18n/translations';
 import { useSocket } from '../context/SocketContext';
 
 import ShareResult from './ShareResult';
@@ -20,7 +21,8 @@ interface Straw {
 }
 
 const ShortStrawGame: React.FC<ShortStrawGameProps> = ({ onUseCredit, onShowAd, onPlayAgainChallenge }) => {
-  const { playClick, playWin, playLose, playBottleResult, user, recordGameResult, stopAllGameSounds, showToast } = useAppContext();
+  const { playClick, playWin, playLose, playBottleResult, user, recordGameResult, stopAllGameSounds, showToast, language, t, getGameTitle } = useAppContext();
+  const L = <T,>(en: T, tr: T, de: T, fr: T, es: T) => pickLang(language, { en, tr, de, fr, es });
   const { socket, pendingMatchEvent, clearPendingMatchEvent } = useSocket();
   const [playerCount, setPlayerCount] = useState<number | null>(null);
   const [players, setPlayers] = useState<string[]>(['', '']);
@@ -144,7 +146,7 @@ const ShortStrawGame: React.FC<ShortStrawGameProps> = ({ onUseCredit, onShowAd, 
     stopAllGameSounds();
     const validPlayers = players.filter(p => p.trim() !== '');
     if (validPlayers.length < 2 || validPlayers.length > 14) {
-      showToast('Please enter between 2 and 14 players.', 'error');
+      showToast(L('Please enter between 2 and 14 players.', 'Lütfen 2 ile 14 arasında oyuncu girin.', 'Bitte gib zwischen 2 und 14 Spieler ein.', 'Veuillez entrer entre 2 et 14 joueurs.', 'Por favor ingresa entre 2 y 14 jugadores.'), 'error');
       return;
     }
 
@@ -224,7 +226,7 @@ const ShortStrawGame: React.FC<ShortStrawGameProps> = ({ onUseCredit, onShowAd, 
           alt="Short Straw"
           className="w-24 h-24 object-contain mb-3 drop-shadow-md"
         />
-        <p className="text-slate-600 font-black uppercase tracking-wider text-sm mb-5">Enter Players</p>
+        <p className="text-slate-600 font-black uppercase tracking-wider text-sm mb-5">{L('Enter Players', 'Oyuncuları Gir', 'Spieler eingeben', 'Entrer les joueurs', 'Ingresar jugadores')}</p>
 
         <div className="w-full space-y-3 max-h-[36vh] overflow-y-auto pr-2 mb-5">
           {players.map((player, index) => (
@@ -237,7 +239,7 @@ const ShortStrawGame: React.FC<ShortStrawGameProps> = ({ onUseCredit, onShowAd, 
               <input
                 type="text"
                 value={player}
-                placeholder={`Player ${index + 1}`}
+                placeholder={L(`Player ${index + 1}`, `Oyuncu ${index + 1}`, `Spieler ${index + 1}`, `Joueur ${index + 1}`, `Jugador ${index + 1}`)}
                 onChange={(e) => updatePlayer(index, e.target.value)}
                 className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 focus:outline-none focus:border-green-400 transition-colors font-medium"
               />
@@ -259,7 +261,7 @@ const ShortStrawGame: React.FC<ShortStrawGameProps> = ({ onUseCredit, onShowAd, 
             className="mb-6 flex items-center gap-2 text-green-600 font-bold text-sm hover:bg-green-50 px-4 py-2 rounded-full transition-colors"
           >
             <Plus size={18} />
-            Add Player
+            {L('Add Player', 'Oyuncu Ekle', 'Spieler hinzufügen', 'Ajouter un joueur', 'Agregar jugador')}
           </button>
         )}
 
@@ -269,9 +271,9 @@ const ShortStrawGame: React.FC<ShortStrawGameProps> = ({ onUseCredit, onShowAd, 
             className="w-full py-5 bg-green-500 text-white rounded-3xl font-black text-xl shadow-xl shadow-green-100 hover:bg-green-600 transition-all active:scale-95 flex items-center justify-center gap-3"
           >
             <Play fill="currentColor" />
-            START GAME
+            {t('game.startGame')}
           </button>
-          <p className="mt-4 text-center text-slate-400 font-bold text-xs uppercase tracking-widest">Costs 1 Credit</p>
+          <p className="mt-4 text-center text-slate-400 font-bold text-xs uppercase tracking-widest">{t('common.costs1Credit')}</p>
         </div>
       </div>
     );
@@ -285,26 +287,32 @@ const ShortStrawGame: React.FC<ShortStrawGameProps> = ({ onUseCredit, onShowAd, 
     <div id="game-container" className="w-full h-full flex flex-col items-center pt-0 relative">
       <div className="mb-2 text-center shrink-0 z-30">
         <h3 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-0">
-          {gameOver ? 'Game Over' : isMultiplayer ? 'Multiplayer Match' : 'Pull a straw from the cup'}
+          {gameOver
+            ? L('Game Over', 'Oyun Bitti', 'Spiel vorbei', 'Partie terminée', 'Fin del juego')
+            : isMultiplayer
+            ? L('Multiplayer Match', 'Çok Oyunculu Maç', 'Mehrspieler-Match', 'Match Multijoueur', 'Partida Multijugador')
+            : L('Pull a straw from the cup', 'Bardaktan bir çöp çek', 'Zieh einen Strohhalm aus dem Becher', 'Tire une paille du gobelet', 'Saca una pajita del vaso')}
         </h3>
         <div className="text-slate-900 font-black text-base leading-tight mt-1">
           {gameOver ? (
-            <p className="text-red-500">{loserName} got the short straw!</p>
+            <p className="text-red-500">
+              {L(`${loserName} got the short straw!`, `${loserName} kısa çöpü çekti!`, `${loserName} hat den kürzeren gezogen!`, `${loserName} a tiré la courte paille !`, `¡${loserName} sacó la pajita corta!`)}
+            </p>
           ) : isMultiplayer ? (
             isMyTurn ? (
               <span className="inline-flex items-center gap-2 px-6 py-1.5 bg-emerald-500 text-white rounded-full font-black animate-pulse shadow-lg shadow-emerald-500/20 text-xs">
                 <Sparkles size={14} fill="white" />
-                {user?.name}, YOUR MOVE NOW!
+                {L(`${user?.name}, YOUR MOVE NOW!`, `${user?.name}, SIRA SENDE!`, `${user?.name}, DU BIST DRAN!`, `${user?.name}, À TOI DE JOUER !`, `¡${user?.name}, ES TU TURNO!`)}
               </span>
             ) : (
               <span className="inline-flex items-center gap-2 px-6 py-1.5 bg-amber-100 text-amber-700 rounded-full font-black border border-amber-200 text-xs uppercase">
-                {currentTurnName}, YOU ARE NEXT!
+                {L(`${currentTurnName}, YOU ARE NEXT!`, `${currentTurnName}, SIRADAKİ SENSİN!`, `${currentTurnName} IST DRAN!`, `C'EST AU TOUR DE ${currentTurnName} !`, `¡ES EL TURNO DE ${currentTurnName}!`)}
               </span>
             )
           ) : (
             <span className="inline-flex items-center gap-2 px-6 py-1.5 bg-amber-500 text-white rounded-full font-black shadow-lg shadow-amber-500/20 text-xs uppercase">
               <Sparkles size={14} fill="white" />
-              {gamePlayers[currentPlayerIndex]} pick a straw
+              {L(`${gamePlayers[currentPlayerIndex]} pick a straw`, `${gamePlayers[currentPlayerIndex]} bir çöp seç`, `${gamePlayers[currentPlayerIndex]}, zieh einen Halm`, `${gamePlayers[currentPlayerIndex]}, tire une paille`, `${gamePlayers[currentPlayerIndex]}, elige una pajita`)}
             </span>
           )}
         </div>
@@ -369,7 +377,7 @@ const ShortStrawGame: React.FC<ShortStrawGameProps> = ({ onUseCredit, onShowAd, 
                             : 'bg-emerald-500 text-white'
                         }`}
                       >
-                        {straw.isShort ? '😱 SHORT!' : <Check size={10} strokeWidth={3} />}
+                        {straw.isShort ? L('😱 SHORT!', '😱 KISA!', '😱 KURZ!', '😱 COURTE !', '😱 ¡CORTA!') : <Check size={10} strokeWidth={3} />}
                       </motion.div>
                     )}
                   </AnimatePresence>
@@ -423,7 +431,7 @@ const ShortStrawGame: React.FC<ShortStrawGameProps> = ({ onUseCredit, onShowAd, 
             onClick={resetGame}
             className="w-full py-2.5 text-slate-400 font-bold text-sm flex items-center justify-center gap-2 hover:text-slate-600 transition-colors"
           >
-            Cancel Game
+            {L('Cancel Game', 'Oyunu İptal Et', 'Spiel abbrechen', 'Annuler la partie', 'Cancelar juego')}
           </button>
         )}
       </div>
@@ -441,11 +449,13 @@ const ShortStrawGame: React.FC<ShortStrawGameProps> = ({ onUseCredit, onShowAd, 
                 <div className="w-10 h-10 bg-red-100 rounded-full flex items-center justify-center text-xl">
                   😱
                 </div>
-                <h3 className="text-lg font-black text-slate-900 uppercase tracking-tight">Game Over!</h3>
+                <h3 className="text-lg font-black text-slate-900 uppercase tracking-tight">
+                  {L('Game Over!', 'Oyun Bitti!', 'Spiel vorbei!', 'Partie terminée !', '¡Fin del juego!')}
+                </h3>
               </div>
 
               <p className="text-slate-500 text-xs font-bold mb-4">
-                <span className="font-black text-red-500">{loserName}</span> got the short straw!
+                <span className="font-black text-red-500">{loserName}</span> {L('got the short straw!', 'kısa çöpü çekti!', 'hat den kürzeren gezogen!', 'a tiré la courte paille !', 'sacó la pajita corta!')}
               </p>
 
               <div className="flex gap-2">
@@ -466,18 +476,18 @@ const ShortStrawGame: React.FC<ShortStrawGameProps> = ({ onUseCredit, onShowAd, 
                   className="flex-1 py-2.5 bg-green-500 hover:bg-green-600 text-white rounded-xl font-bold text-sm shadow-lg shadow-green-100 transition-all active:scale-95 flex items-center justify-center gap-2"
                 >
                   <RotateCcw size={16} />
-                  Play Again
+                  {t('common.playAgain')}
                 </button>
 
                 <button
                   onClick={resetGame}
                   className="flex-1 py-2.5 bg-slate-100 text-slate-500 rounded-xl font-bold text-sm hover:bg-slate-200 transition-all active:scale-95"
                 >
-                  Menu
+                  {L('Menu', 'Menü', 'Menü', 'Menu', 'Menú')}
                 </button>
               </div>
               <div className="mt-3">
-                <ShareResult gameName="Short Straw" />
+                <ShareResult gameName={getGameTitle('short-straw')} />
               </div>
             </motion.div>
           </div>

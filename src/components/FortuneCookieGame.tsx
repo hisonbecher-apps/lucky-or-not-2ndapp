@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { RotateCcw, Play } from 'lucide-react';
-import { FORTUNE_NOTES } from '../types';
+import { FORTUNE_NOTES, FORTUNE_NOTES_TR, FORTUNE_NOTES_DE, FORTUNE_NOTES_FR, FORTUNE_NOTES_ES } from '../types';
 import { useAppContext } from '../context/AppContext';
 
 import ShareResult from './ShareResult';
@@ -12,13 +12,25 @@ interface FortuneCookieGameProps {
 }
 
 const FortuneCookieGame: React.FC<FortuneCookieGameProps> = ({ onUseCredit, onShowAd }) => {
-  const { playClick, playCookieBreak, playBottleResult, seenFortuneIndices, markFortuneAsSeen, setSeenFortuneIndices, stopAllGameSounds } = useAppContext();
+  const { playClick, playCookieBreak, playBottleResult, seenFortuneIndices, markFortuneAsSeen, setSeenFortuneIndices, stopAllGameSounds, language, getGameTitle } = useAppContext();
   const [gameState, setGameState] = useState<'idle' | 'playing' | 'revealed'>('idle');
-  const [note, setNote] = useState<string>('');
+  const [noteIndex, setNoteIndex] = useState<number | null>(null);
+  const activeFortunes =
+    language === 'tr'
+      ? FORTUNE_NOTES_TR
+      : language === 'de'
+      ? FORTUNE_NOTES_DE
+      : language === 'fr'
+      ? FORTUNE_NOTES_FR
+      : language === 'es'
+      ? FORTUNE_NOTES_ES
+      : FORTUNE_NOTES;
+  const note = noteIndex !== null ? (activeFortunes[noteIndex] || FORTUNE_NOTES[noteIndex]) : '';
   const [luckyNums, setLuckyNums] = useState<number[]>([]);
   const [playCount, setPlayCount] = useState(0);
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
   const hasRevealedRef = useRef(false);
+  const lastNoteIndexRef = useRef<number | null>(null);
 
   // Clear timeout when component unmounts
   useEffect(() => {
@@ -53,15 +65,17 @@ const FortuneCookieGame: React.FC<FortuneCookieGameProps> = ({ onUseCredit, onSh
     const totalFortunes = FORTUNE_NOTES.length;
     if (totalFortunes === 0) return;
 
-    // Filter out indices that have already been seen
+    // Filter out indices that have already been seen (and never repeat the immediate previous fortune)
     const availableIndices = Array.from({ length: totalFortunes }, (_, i) => i)
-      .filter(i => !seenFortuneIndices.includes(i));
+      .filter(i => !seenFortuneIndices.includes(i) && i !== lastNoteIndexRef.current);
 
     let selectedIndex: number;
 
     if (availableIndices.length === 0) {
-      // All fortunes have been seen, reset and start over
-      selectedIndex = Math.floor(Math.random() * totalFortunes);
+      // All fortunes have been seen, reset and start over (excluding immediate previous)
+      const resetPool = Array.from({ length: totalFortunes }, (_, i) => i)
+        .filter(i => totalFortunes <= 1 || i !== lastNoteIndexRef.current);
+      selectedIndex = resetPool[Math.floor(Math.random() * resetPool.length)];
       setSeenFortuneIndices([selectedIndex]);
     } else {
       // Pick a random index from available ones
@@ -69,6 +83,7 @@ const FortuneCookieGame: React.FC<FortuneCookieGameProps> = ({ onUseCredit, onSh
       selectedIndex = availableIndices[poolIndex];
       markFortuneAsSeen(selectedIndex);
     }
+    lastNoteIndexRef.current = selectedIndex;
 
     // Generate 6 unique lucky numbers (1..49) for the fortune paper strip
     const nums = new Set<number>();
@@ -76,7 +91,7 @@ const FortuneCookieGame: React.FC<FortuneCookieGameProps> = ({ onUseCredit, onSh
       nums.add(Math.floor(Math.random() * 49) + 1);
     }
     setLuckyNums(Array.from(nums).sort((a, b) => a - b));
-    setNote(FORTUNE_NOTES[selectedIndex]);
+    setNoteIndex(selectedIndex);
   };
 
   const handleVideoEnded = () => {
@@ -92,7 +107,7 @@ const FortuneCookieGame: React.FC<FortuneCookieGameProps> = ({ onUseCredit, onSh
     stopAllGameSounds();
     hasRevealedRef.current = false;
     setGameState('idle');
-    setNote('');
+    setNoteIndex(null);
     setLuckyNums([]);
     if (timeoutRef.current) {
       clearTimeout(timeoutRef.current);
@@ -130,7 +145,9 @@ const FortuneCookieGame: React.FC<FortuneCookieGameProps> = ({ onUseCredit, onSh
               <div className="w-20 h-20 bg-amber-500 rounded-full flex items-center justify-center pl-2 shadow-xl shadow-amber-500/50 mb-4 animate-pulse">
                 <Play size={40} className="text-white" fill="currentColor" />
               </div>
-              <p className="text-white font-black text-xl drop-shadow-lg uppercase tracking-wider">Tap to open</p>
+              <p className="text-white font-black text-xl drop-shadow-lg uppercase tracking-wider">
+                {language === 'tr' ? 'Açmak İçin Dokun' : language === 'de' ? 'Zum Öffnen tippen' : language === 'fr' ? 'Appuyer pour ouvrir' : language === 'es' ? 'Toca para abrir' : 'Tap to open'}
+              </p>
             </motion.div>
           )}
         </AnimatePresence>
@@ -186,7 +203,7 @@ const FortuneCookieGame: React.FC<FortuneCookieGameProps> = ({ onUseCredit, onSh
                     className="mt-4 pt-2.5 border-t border-dashed border-red-200 w-full flex flex-col items-center"
                   >
                     <span className="text-[9px] font-black uppercase tracking-[0.25em] text-red-400 mb-1">
-                      Lucky Numbers
+                      {language === 'tr' ? 'Şanslı Sayılar' : language === 'de' ? 'Glückszahlen' : language === 'fr' ? 'Numéros Chance' : language === 'es' ? 'Números de la Suerte' : 'Lucky Numbers'}
                     </span>
                     <div className="flex items-center justify-center gap-2 text-xs font-mono font-black text-red-600">
                       {luckyNums.map((n, idx) => (
@@ -207,6 +224,23 @@ const FortuneCookieGame: React.FC<FortuneCookieGameProps> = ({ onUseCredit, onSh
       {/* Action Buttons Area */}
       <div className="flex flex-col items-center gap-4 mt-8 h-32">
         <AnimatePresence mode="wait">
+          {gameState === 'playing' && (
+            <motion.button
+              key="skip"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              transition={{ delay: 0.4 }}
+              onClick={() => {
+                playClick();
+                stopAllGameSounds();
+                handleVideoEnded();
+              }}
+              className="px-6 py-2.5 rounded-full bg-white/90 border border-amber-200 text-amber-600 text-xs font-black uppercase tracking-widest shadow-sm hover:bg-amber-50 active:scale-95 transition-all"
+            >
+              {language === 'tr' ? 'Videoyu Geç' : language === 'de' ? 'Video überspringen' : language === 'fr' ? 'Passer la vidéo' : language === 'es' ? 'Saltar video' : 'Skip Video'}
+            </motion.button>
+          )}
           {gameState === 'revealed' && (
             <motion.div
               key="actions"
@@ -220,10 +254,10 @@ const FortuneCookieGame: React.FC<FortuneCookieGameProps> = ({ onUseCredit, onSh
                 className="flex items-center gap-2 bg-slate-100 text-slate-600 px-8 py-3 rounded-full font-bold hover:bg-slate-200 transition-colors w-full justify-center max-w-xs"
               >
                 <RotateCcw size={18} />
-                Try Another
+                {language === 'tr' ? 'Başka Kurabiye Aç' : language === 'de' ? 'Noch einen Keks öffnen' : language === 'fr' ? 'Ouvrir un autre biscuit' : language === 'es' ? 'Abrir otra galleta' : 'Try Another'}
               </button>
               <div className="w-full max-w-[200px]">
-                <ShareResult gameName="Fortune Cookie" />
+                <ShareResult gameName={getGameTitle('fortune-cookie')} />
               </div>
             </motion.div>
           )}

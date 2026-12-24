@@ -249,7 +249,7 @@ const ImageZoomModal: React.FC<ImageZoomModalProps> = ({
             className="fixed bottom-6 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center gap-2.5 w-full max-w-xs px-4"
           >
             {caption && (
-              <p className="text-white font-bold text-sm text-center drop-shadow-md truncate max-w-full">
+              <p className="text-white font-bold text-sm text-center drop-shadow-md line-clamp-3 max-w-full leading-snug">
                 {caption}
               </p>
             )}

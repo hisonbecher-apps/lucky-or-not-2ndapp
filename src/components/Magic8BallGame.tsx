@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { Sparkles, RotateCcw } from 'lucide-react';
 import { triggerConfetti } from '../utils/confetti';
 import { useAppContext } from '../context/AppContext';
+import { pickLang } from '../i18n/translations';
 import { hapticsService } from '../services/hapticsService';
 import ShareResult from './ShareResult';
 
@@ -40,6 +41,102 @@ const ORACLE_ANSWERS: OracleAnswer[] = [
   { text: 'NOT THIS TIME', mood: 'negative' },
 ];
 
+const ORACLE_ANSWERS_TR: OracleAnswer[] = [
+  // Positive
+  { text: 'KESİNLİKLE EVET', mood: 'positive' },
+  { text: 'ŞÜPHESİZ ÖYLE', mood: 'positive' },
+  { text: 'EVET, KESİN!', mood: 'positive' },
+  { text: 'İŞARETLER EVET DİYOR', mood: 'positive' },
+  { text: 'GÖRÜNÜM HARİKA', mood: 'positive' },
+  { text: 'BÜYÜK İHTİMALLE', mood: 'positive' },
+  { text: 'BUNA GÜVENEBİLİRSİN', mood: 'positive' },
+  { text: 'BANA GÖRE EVET', mood: 'positive' },
+  // Neutral
+  { text: 'SONRA TEKRAR SOR', mood: 'neutral' },
+  { text: 'CEVAP BULANIK, TEKRAR DENE', mood: 'neutral' },
+  { text: 'ŞİMDİ TAHMİN EDEMEM', mood: 'neutral' },
+  { text: 'ODAKLAN VE TEKRAR SOR', mood: 'neutral' },
+  // Negative
+  { text: 'BUNA GÜVENME', mood: 'negative' },
+  { text: 'CEVABIM HAYIR', mood: 'negative' },
+  { text: 'GÖRÜNÜM PEK İYİ DEĞİL', mood: 'negative' },
+  { text: 'ÇOK ŞÜPHELİ', mood: 'negative' },
+  { text: 'KAYNAKLARIM HAYIR DİYOR', mood: 'negative' },
+  { text: 'BU SEFER DEĞİL', mood: 'negative' },
+];
+
+const ORACLE_ANSWERS_DE: OracleAnswer[] = [
+  // Positive
+  { text: 'ES IST SICHER', mood: 'positive' },
+  { text: 'OHNE ZWEIFEL', mood: 'positive' },
+  { text: 'JA, DEFINITIV!', mood: 'positive' },
+  { text: 'ZEICHEN STEHEN AUF JA', mood: 'positive' },
+  { text: 'GUTE AUSSICHTEN', mood: 'positive' },
+  { text: 'SEHR WAHRSCHEINLICH', mood: 'positive' },
+  { text: 'VERLASS DICH DRAUF', mood: 'positive' },
+  { text: 'SO WIE ICH ES SEHE: JA', mood: 'positive' },
+  // Neutral
+  { text: 'FRAG SPÄTER NOCHMAL', mood: 'neutral' },
+  { text: 'ANTWORT UNKLAR', mood: 'neutral' },
+  { text: 'JETZT NICHT VORHERSEHBAR', mood: 'neutral' },
+  { text: 'KONZENTRIER DICH & FRAG NEU', mood: 'neutral' },
+  // Negative
+  { text: 'VERLASS DICH NICHT DRAUF', mood: 'negative' },
+  { text: 'MEINE ANTWORT IST NEIN', mood: 'negative' },
+  { text: 'AUSSICHTEN NICHT SO GUT', mood: 'negative' },
+  { text: 'SEHR ZWEIFELHAFT', mood: 'negative' },
+  { text: 'MEINE QUELLEN SAGEN NEIN', mood: 'negative' },
+  { text: 'DIESMAL NICHT', mood: 'negative' },
+];
+
+const ORACLE_ANSWERS_FR: OracleAnswer[] = [
+  // Positive
+  { text: 'C’EST CERTAIN', mood: 'positive' },
+  { text: 'SANS AUCUN DOUTE', mood: 'positive' },
+  { text: 'OUI, ABSOLUMENT !', mood: 'positive' },
+  { text: 'LES SIGNES DISENT OUI', mood: 'positive' },
+  { text: 'TRÈS BON PRÉSAGE', mood: 'positive' },
+  { text: 'TRÈS PROBABLE', mood: 'positive' },
+  { text: 'TU PEUX COMPTER DESSUS', mood: 'positive' },
+  { text: 'SELON MOI, OUI', mood: 'positive' },
+  // Neutral
+  { text: 'REDEMANDE PLUS TARD', mood: 'neutral' },
+  { text: 'RÉPONSE FLOUE, RÉESSAIE', mood: 'neutral' },
+  { text: 'IMPOSSIBLE À PRÉDIRE', mood: 'neutral' },
+  { text: 'CONCENTRE-TOI ET REPOSE', mood: 'neutral' },
+  // Negative
+  { text: 'NE COMPTE PAS DESSUS', mood: 'negative' },
+  { text: 'MA RÉPONSE EST NON', mood: 'negative' },
+  { text: 'PEU PROMETTEUR', mood: 'negative' },
+  { text: 'TRÈS DOUTEUX', mood: 'negative' },
+  { text: 'MES SOURCES DISENT NON', mood: 'negative' },
+  { text: 'PAS CETTE FOIS', mood: 'negative' },
+];
+
+const ORACLE_ANSWERS_ES: OracleAnswer[] = [
+  // Positive
+  { text: 'ES SEGURO', mood: 'positive' },
+  { text: 'SIN DUDA ALGUNA', mood: 'positive' },
+  { text: '¡SÍ, DEFINITIVAMENTE!', mood: 'positive' },
+  { text: 'LAS SEÑALES DICEN SÍ', mood: 'positive' },
+  { text: 'BUEN PRONÓSTICO', mood: 'positive' },
+  { text: 'MUY PROBABLE', mood: 'positive' },
+  { text: 'PUEDES CONTAR CON ELLO', mood: 'positive' },
+  { text: 'COMO YO LO VEO, SÍ', mood: 'positive' },
+  // Neutral
+  { text: 'PREGUNTA MÁS TARDE', mood: 'neutral' },
+  { text: 'RESPUESTA CONFUSA', mood: 'neutral' },
+  { text: 'NO PUEDO PREDECIR AHORA', mood: 'neutral' },
+  { text: 'CONCÉNTRATE Y PREGUNTA', mood: 'neutral' },
+  // Negative
+  { text: 'NO CUENTES CON ELLO', mood: 'negative' },
+  { text: 'MI RESPUESTA ES NO', mood: 'negative' },
+  { text: 'NO PINTA BIEN', mood: 'negative' },
+  { text: 'MUY DUDOSO', mood: 'negative' },
+  { text: 'MIS FUENTES DICEN NO', mood: 'negative' },
+  { text: 'ESTA VEZ NO', mood: 'negative' },
+];
+
 const STARS = [
   { id: 0, left: '12%', top: '16%', size: 4, delay: 0 },
   { id: 1, left: '84%', top: '14%', size: 5, delay: 0.6 },
@@ -51,7 +148,8 @@ const STARS = [
 ];
 
 const Magic8BallGame: React.FC<Magic8BallGameProps> = ({ onUseCredit, onShowAd }) => {
-  const { playClick, playWin, playLose, playBottleResult, recordGameResult, stopAllGameSounds } = useAppContext();
+  const { playClick, playWin, playLose, playBottleResult, recordGameResult, stopAllGameSounds, language, t, getGameTitle } = useAppContext();
+  const L = <T,>(en: T, tr: T, de: T, fr: T, es: T) => pickLang(language, { en, tr, de, fr, es });
   const [question, setQuestion] = useState('');
   const [phase, setPhase] = useState<'idle' | 'shaking' | 'revealed'>('idle');
   const [answer, setAnswer] = useState<OracleAnswer | null>(null);
@@ -80,7 +178,8 @@ const Magic8BallGame: React.FC<Magic8BallGameProps> = ({ onUseCredit, onShowAd }
 
     if (timeoutRef.current) clearTimeout(timeoutRef.current);
     timeoutRef.current = setTimeout(() => {
-      const picked = ORACLE_ANSWERS[Math.floor(Math.random() * ORACLE_ANSWERS.length)];
+      const pool = L(ORACLE_ANSWERS, ORACLE_ANSWERS_TR, ORACLE_ANSWERS_DE, ORACLE_ANSWERS_FR, ORACLE_ANSWERS_ES);
+      const picked = pool[Math.floor(Math.random() * pool.length)];
       setAnswer(picked);
       setPhase('revealed');
 
@@ -147,7 +246,7 @@ const Magic8BallGame: React.FC<Magic8BallGameProps> = ({ onUseCredit, onShowAd }
             value={question}
             onChange={e => setQuestion(e.target.value)}
             maxLength={64}
-            placeholder="Ask a yes/no question (optional)..."
+            placeholder={L('Ask a yes/no question (optional)...', 'Evet/hayır sorusu sor (isteğe bağlı)...', 'Stelle eine Ja/Nein-Frage (optional)...', 'Pose une question oui/non (facultatif)...', 'Haz una pregunta de sí o no (opcional)...')}
             className="w-full px-4 py-3 rounded-2xl bg-white/10 border border-indigo-400/30 text-white placeholder:text-indigo-200/50 text-xs font-bold text-center focus:outline-none focus:border-violet-400 backdrop-blur-md transition-colors"
           />
         ) : (
@@ -280,10 +379,10 @@ const Magic8BallGame: React.FC<Magic8BallGameProps> = ({ onUseCredit, onShowAd }
               className="w-full py-3.5 rounded-2xl bg-white/15 hover:bg-white/20 text-white border border-white/20 font-black text-sm uppercase tracking-widest flex items-center justify-center gap-2 transition-all active:scale-95"
             >
               <RotateCcw size={16} />
-              Ask Another Question
+              {L('Ask Another Question', 'Başka Bir Soru Sor', 'Noch eine Frage stellen', 'Poser une autre question', 'Hacer otra pregunta')}
             </button>
             <div className="w-full max-w-[200px]">
-              <ShareResult gameName="Magic 8-Ball" />
+              <ShareResult gameName={getGameTitle('magic-8-ball')} />
             </div>
           </>
         ) : (
@@ -298,10 +397,12 @@ const Magic8BallGame: React.FC<Magic8BallGameProps> = ({ onUseCredit, onShowAd }
               }`}
             >
               <Sparkles size={18} />
-              {phase === 'shaking' ? 'CONSULTING FATE...' : 'SHAKE 8-BALL'}
+              {phase === 'shaking'
+                ? L('CONSULTING FATE...', 'KADERE DANIŞILIYOR...', 'ORAKEL WIRD BEFRAGT...', 'CONSULTATION DU DESTIN...', 'CONSULTANDO AL DESTINO...')
+                : t('game.shakeBall')}
             </button>
             <p className="text-[11px] font-bold uppercase tracking-widest text-indigo-300/60">
-              Costs 1 Credit
+              {t('common.costs1Credit')}
             </p>
           </>
         )}

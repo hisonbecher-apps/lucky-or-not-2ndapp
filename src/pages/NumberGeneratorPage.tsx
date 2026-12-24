@@ -33,7 +33,7 @@ interface NumberGeneratorPageProps {
 }
 
 const NumberGeneratorPage: React.FC<NumberGeneratorPageProps> = ({ onBack, onOpenProfile }) => {
-  const { playClick } = useAppContext();
+  const { playClick, t } = useAppContext();
   
   // Generation Config State
   const [count, setCount] = useState<number>(6);
@@ -101,17 +101,17 @@ const NumberGeneratorPage: React.FC<NumberGeneratorPageProps> = ({ onBack, onOpe
 
     // Validation
     if (count <= 0) {
-      setError('Count must be greater than 0');
+      setError(t('numGen.errCount'));
       return;
     }
     if (min >= max) {
-      setError('Max must be greater than min');
+      setError(t('numGen.errRange'));
       return;
     }
     
     const rangeSize = max - min + 1;
     if (!allowDuplicates && count > rangeSize) {
-      setError(`Cannot generate ${count} unique numbers in a range of ${rangeSize}`);
+      setError(t('numGen.errUnique', { count, range: rangeSize }));
       return;
     }
 
@@ -189,18 +189,18 @@ const NumberGeneratorPage: React.FC<NumberGeneratorPageProps> = ({ onBack, onOpe
         onOpenProfile={onOpenProfile}
       />
 
-      <div className="flex-1 overflow-y-auto px-6 py-6 pb-24">
+      <div className="flex-1 min-h-0 overflow-y-auto touch-pan-y px-6 py-6 pb-24">
         {/* Input Card */}
         <section className="bg-white rounded-3xl p-6 shadow-sm border border-emerald-100 mb-8">
           <div className="flex items-center justify-center mb-6">
-            <h2 className="text-2xl font-black text-emerald-800 uppercase tracking-widest">Configuration</h2>
+            <h2 className="text-2xl font-black text-emerald-800 uppercase tracking-widest">{t('numGen.configuration')}</h2>
           </div>
 
           <div className="space-y-6">
             {/* Count Input */}
             <div className="space-y-2">
               <label className="text-xs font-black text-slate-400 uppercase tracking-wider px-1">
-                How many numbers?
+                {t('numGen.howMany')}
               </label>
               <div className="relative group bg-emerald-50 rounded-2xl border border-emerald-100 focus-within:border-emerald-500 transition-colors">
                 <input 
@@ -239,7 +239,7 @@ const NumberGeneratorPage: React.FC<NumberGeneratorPageProps> = ({ onBack, onOpe
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <label className="text-xs font-black text-slate-400 uppercase tracking-wider px-1">
-                  Min Range
+                  {t('numGen.min')}
                 </label>
                 <div className="relative group bg-emerald-50 rounded-2xl border border-emerald-100 focus-within:border-emerald-500 transition-colors">
                   <input 
@@ -270,7 +270,7 @@ const NumberGeneratorPage: React.FC<NumberGeneratorPageProps> = ({ onBack, onOpe
               </div>
               <div className="space-y-2">
                 <label className="text-xs font-black text-slate-400 uppercase tracking-wider px-1">
-                  Max Range
+                  {t('numGen.max')}
                 </label>
                 <div className="relative group bg-emerald-50 rounded-2xl border border-emerald-100 focus-within:border-emerald-500 transition-colors">
                   <input 
@@ -304,8 +304,8 @@ const NumberGeneratorPage: React.FC<NumberGeneratorPageProps> = ({ onBack, onOpe
             {/* Duplicates Toggle */}
             <div className="flex items-center justify-between p-4 bg-emerald-50 rounded-2xl border border-emerald-100">
               <div className="flex flex-col">
-                <span className="font-bold text-slate-800 text-sm">Allow Repeating Numbers</span>
-                <span className="text-xs text-slate-400 uppercase font-black">Duplicates</span>
+                <span className="font-bold text-slate-800 text-sm">{t('numGen.allowDuplicates')}</span>
+                <span className="text-xs text-slate-400 uppercase font-black">{t('numGen.duplicates')}</span>
               </div>
               <button 
                 onClick={() => { playClick(); setAllowDuplicates(!allowDuplicates); }}
@@ -330,7 +330,7 @@ const NumberGeneratorPage: React.FC<NumberGeneratorPageProps> = ({ onBack, onOpe
               className="w-full h-14 bg-emerald-600 hover:bg-emerald-700 text-white font-black rounded-2xl shadow-lg transition-all active:scale-95 flex items-center justify-center gap-3"
             >
               <RotateCcw size={20} />
-              <span className="whitespace-pre">GENERATE    YOUR    NUMBERS</span>
+              <span>{t('numGen.generate')}</span>
             </button>
           </div>
         </section>
@@ -338,16 +338,16 @@ const NumberGeneratorPage: React.FC<NumberGeneratorPageProps> = ({ onBack, onOpe
         {/* History Section */}
         <section className="space-y-4">
           <div className="flex items-center justify-between px-2">
-            <h2 className="text-lg font-black text-slate-900">History</h2>
+            <h2 className="text-lg font-black text-slate-900">{t('numGen.history')}</h2>
             <span className="text-xs font-black text-emerald-600 bg-emerald-100 px-3 py-1 rounded-full">
-              {savedGenerations.length} Saved
+              {t('numGen.savedCount', { count: savedGenerations.length })}
             </span>
           </div>
 
           <div className="space-y-3">
             {savedGenerations.length === 0 ? (
               <div className="text-center py-10 bg-white/50 rounded-3xl border-2 border-dashed border-emerald-100">
-                <p className="text-slate-400 text-sm font-medium">No saved numbers yet.</p>
+                <p className="text-slate-400 text-sm font-medium">{t('numGen.noSaved')}</p>
               </div>
             ) : (
               savedGenerations.map((item) => (
@@ -365,7 +365,7 @@ const NumberGeneratorPage: React.FC<NumberGeneratorPageProps> = ({ onBack, onOpe
                       ))}
                     </div>
                     <span className="text-[10px] text-slate-400 font-bold uppercase tracking-tighter">
-                      {new Date(item.timestamp).toLocaleDateString()} • {item.config.count} numbers
+                      {new Date(item.timestamp).toLocaleDateString()} • {t('numGen.numbersCount', { count: item.config.count })}
                     </span>
                   </div>
                   <div className="flex items-center gap-1 ml-2 shrink-0">
@@ -402,8 +402,8 @@ const NumberGeneratorPage: React.FC<NumberGeneratorPageProps> = ({ onBack, onOpe
               className="bg-white w-full max-w-sm rounded-[2.5rem] overflow-hidden shadow-2xl"
             >
               <div className="p-8 text-center pt-12">
-                <h3 className="text-2xl font-black text-slate-900 mb-2">Your Lucky Numbers</h3>
-                <p className="text-slate-400 text-sm font-medium mb-8">Generated based on your settings</p>
+                <h3 className="text-2xl font-black text-slate-900 mb-2">{t('numGen.yourLuckyNumbers')}</h3>
+                <p className="text-slate-400 text-sm font-medium mb-8">{t('numGen.generatedSubtitle')}</p>
                 
                 <div className="bg-emerald-50 rounded-3xl p-6 mb-8 border border-emerald-100 flex flex-wrap justify-center gap-3">
                   {generatedNumbers?.map((num, idx) => (
@@ -425,14 +425,14 @@ const NumberGeneratorPage: React.FC<NumberGeneratorPageProps> = ({ onBack, onOpe
                     className="flex-1 h-14 bg-emerald-100 text-emerald-700 rounded-2xl font-black flex items-center justify-center gap-2 hover:bg-emerald-200 transition-colors"
                   >
                     {copyFeedback ? <Check size={20} /> : <Copy size={20} />}
-                    {copyFeedback ? 'COPIED!' : 'COPY'}
+                    {copyFeedback ? t('numGen.copied') : t('numGen.copy')}
                   </button>
                   <button
                     onClick={handleSaveInit}
                     className="flex-1 h-14 bg-emerald-600 text-white rounded-2xl font-black flex items-center justify-center gap-2 hover:bg-emerald-700 transition-colors"
                   >
                     <Save size={20} />
-                    SAVE
+                    {t('numGen.save')}
                   </button>
                 </div>
 
@@ -444,7 +444,7 @@ const NumberGeneratorPage: React.FC<NumberGeneratorPageProps> = ({ onBack, onOpe
                 onClick={() => setIsModalOpen(false)}
                 className="w-full py-4 bg-slate-50 text-slate-400 text-xs font-black uppercase tracking-widest hover:text-slate-600 transition-colors"
               >
-                Close
+                {t('common.close')}
               </button>
             </motion.div>
           </div>
@@ -461,13 +461,13 @@ const NumberGeneratorPage: React.FC<NumberGeneratorPageProps> = ({ onBack, onOpe
               exit={{ y: 50, opacity: 0 }}
               className="bg-white w-full max-w-xs rounded-3xl p-6 shadow-2xl border-4 border-emerald-500"
             >
-              <h3 className="text-lg font-black text-slate-900 mb-2">Name this batch</h3>
-              <p className="text-slate-400 text-xs font-bold uppercase tracking-tight mb-4">3 to 15 characters</p>
+              <h3 className="text-lg font-black text-slate-900 mb-2">{t('numGen.nameBatch')}</h3>
+              <p className="text-slate-400 text-xs font-bold uppercase tracking-tight mb-4">{t('numGen.charHint')}</p>
               
               <input 
                 autoFocus
                 type="text"
-                placeholder="My Lucky Pick"
+                placeholder={t('numGen.setNamePlaceholder')}
                 value={saveName}
                 onChange={(e) => setSaveName(e.target.value)}
                 maxLength={15}
@@ -479,14 +479,14 @@ const NumberGeneratorPage: React.FC<NumberGeneratorPageProps> = ({ onBack, onOpe
                   onClick={() => setIsSavePromptOpen(false)}
                   className="flex-1 py-3 text-slate-400 font-black text-sm uppercase"
                 >
-                  Cancel
+                  {t('common.cancel')}
                 </button>
                 <button
                   onClick={handleSaveConfirm}
                   disabled={saveName.length < 3}
                   className={`flex-1 py-3 rounded-xl font-black text-sm uppercase tracking-wider transition-all ${saveName.length >= 3 ? 'bg-emerald-600 text-white shadow-lg active:scale-95' : 'bg-slate-100 text-slate-300 pointer-events-none'}`}
                 >
-                  Confirm
+                  {t('numGen.confirm')}
                 </button>
               </div>
             </motion.div>

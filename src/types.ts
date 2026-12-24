@@ -65,6 +65,14 @@ export interface AppState {
   seenFortuneIndices: number[];
   gameOrder: GameId[];
   dailyPlays: { [gameId: string]: { date: string, count: number } };
+  isPremium?: boolean;
+  premiumPlan?: 'monthly' | 'yearly' | null;
+  premiumExpiresAt?: number;
+  gems?: number;
+  redeemedCoupons?: string[];
+  language?: 'en' | 'tr' | 'de' | 'fr' | 'es';
+  destinyWheelUnlocked?: boolean;
+  destinyWheelTrialUsed?: boolean;
 }
 
 export const GAMES: Game[] = [
@@ -102,8 +110,16 @@ export const MOTTOS = [
 ];
 
 import fortunesData from './assets/fortunes.json';
+import fortunesTrData from './assets/fortunes_tr.json';
+import fortunesDeData from './assets/fortunes_de.json';
+import fortunesFrData from './assets/fortunes_fr.json';
+import fortunesEsData from './assets/fortunes_es.json';
 
 export const FORTUNE_NOTES = fortunesData;
+export const FORTUNE_NOTES_TR = fortunesTrData;
+export const FORTUNE_NOTES_DE = fortunesDeData;
+export const FORTUNE_NOTES_FR = fortunesFrData;
+export const FORTUNE_NOTES_ES = fortunesEsData;
 
 export interface GiftItem {
   emoji: string;

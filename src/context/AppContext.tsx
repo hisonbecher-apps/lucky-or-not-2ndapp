@@ -7,6 +7,7 @@ import { onAuthStateChanged, signOut } from 'firebase/auth';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { App as CapacitorApp } from '@capacitor/app';
 import { getLocalDateKey } from '../utils/date';
+import { Language, TranslationKey, translate, getGameTitle as resolveGameTitle } from '../i18n/translations';
 
 export type ToastType = 'success' | 'error' | 'info' | 'streak';
 
@@ -81,7 +82,28 @@ interface AppContextType extends AppState {
   nextRewardCredits: number;
   isDailyRewardModalOpen: boolean;
   setDailyRewardModalOpen: (open: boolean) => void;
-  claimDailyReward: () => { streak: number; credits: number } | null;
+  claimDailyReward: (multiplier?: 1 | 2) => { streak: number; credits: number } | null;
+  isPremiumActive: boolean;
+  creditRegenCap: number;
+  creditRegenMs: number;
+  isPremiumModalOpen: boolean;
+  setPremiumModalOpen: (open: boolean) => void;
+  activatePremium: (plan: 'monthly' | 'yearly') => void;
+  cancelPremium: () => void;
+  gems: number;
+  addGems: (amount: number) => void;
+  convertGemsToCredits: (gemCount: number) => boolean;
+  redeemCoupon: (rawCode: string) => Promise<{ ok: boolean; gems?: number; message: string }>;
+  destinyWheelUnlocked: boolean;
+  destinyWheelTrialUsed: boolean;
+  unlockDestinyWheel: () => boolean;
+  markDestinyWheelTrialUsed: () => void;
+  isShopModalOpen: boolean;
+  setShopModalOpen: (open: boolean) => void;
+  language: Language;
+  setLanguage: (lang: Language) => void;
+  t: (key: TranslationKey, vars?: Record<string, string | number>) => string;
+  getGameTitle: (id: GameId) => string;
 }
 
 export const DAILY_REWARD_SCHEDULE = [
@@ -99,8 +121,13 @@ export const getDailyRewardCredits = (day: number) => (day >= 7 ? 3 : day >= 3 ?
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
 const STORAGE_KEY = 'lucky_or_not_state';
-const MAX_CREDITS = 15;
-const REGEN_TIME = 30 * 60 * 1000; // 30 minutes in ms
+const FREE_REGEN_CAP = 1; // Free users get +1 credit when at 0 (no stacking)
+const PREMIUM_REGEN_CAP = 20; // VIP users regenerate up to 20 credits
+const FREE_REGEN_TIME = 20 * 60 * 1000; // 20 minutes in ms
+const PREMIUM_REGEN_TIME = 5 * 60 * 1000; // 5 minutes in ms
+const MONTHLY_DURATION_MS = 30 * 24 * 60 * 60 * 1000;
+const YEARLY_DURATION_MS = 365 * 24 * 60 * 60 * 1000;
+export const CREDITS_PER_GEM = 20;
 
 const filterRealFriends = (list: any): AppState['friends'] => {
   if (!Array.isArray(list)) return [];
@@ -152,6 +179,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       friends: [],
       gameOrder: GAMES.map(g => g.id),
       dailyPlays: {},
+      isPremium: false,
+      premiumPlan: null,
+      premiumExpiresAt: 0,
+      gems: 0,
+      redeemedCoupons: [],
+      language: 'en',
+      destinyWheelUnlocked: false,
+      destinyWheelTrialUsed: false,
     };
 
     if (saved) {
@@ -176,6 +211,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [isInitialLoad, setIsInitialLoad] = useState(true);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [isDailyRewardModalOpen, setDailyRewardModalOpen] = useState(false);
+  const [isPremiumModalOpen, setPremiumModalOpen] = useState(false);
+  const [isShopModalOpen, setShopModalOpen] = useState(false);
+
+  const isPremiumActive = Boolean(
+    state.isPremium && (!state.premiumExpiresAt || state.premiumExpiresAt > Date.now())
+  );
+  const creditRegenCap = isPremiumActive ? PREMIUM_REGEN_CAP : FREE_REGEN_CAP;
+  const creditRegenMs = isPremiumActive ? PREMIUM_REGEN_TIME : FREE_REGEN_TIME;
+  const language: Language =
+    state.language === 'tr' || state.language === 'de' || state.language === 'fr' || state.language === 'es'
+      ? state.language
+      : 'en';
+  const setLanguage = useCallback((lang: Language) => {
+    setState(prev => ({ ...prev, language: lang }));
+  }, []);
+  const t = useCallback(
+    (key: TranslationKey, vars?: Record<string, string | number>) => translate(language, key, vars),
+    [language]
+  );
+  const getGameTitle = useCallback(
+    (id: GameId) => resolveGameTitle(language, id),
+    [language]
+  );
 
   const dismissToast = useCallback((id: number) => {
     setToasts(prev => prev.filter(t => t.id !== id));
@@ -252,7 +310,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           // Keep minimal public profile in sync for challenges & username checks
           setDoc(
             doc(db, 'public_profiles', firebaseUser.uid),
-            { name: userData.name, avatarIndex: resolvedAvatarIndex, updatedAt: Date.now() },
+            { name: userData.name, nameLower: userData.name.trim().toLowerCase(), avatarIndex: resolvedAvatarIndex, updatedAt: Date.now() },
             { merge: true }
           ).catch(err => console.error("Public profile sync error:", err));
         } catch (error) {
@@ -299,11 +357,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           gameStats: state.gameStats || {},
           loginStreak: state.loginStreak || 0,
           lastStreakDate: state.lastStreakDate || '',
+          isPremium: !!state.isPremium,
+          premiumPlan: state.premiumPlan || null,
+          premiumExpiresAt: state.premiumExpiresAt || 0,
+          gems: state.gems || 0,
+          redeemedCoupons: state.redeemedCoupons || [],
           seenFortuneIndices: state.seenFortuneIndices || []
         }, { merge: true }).catch(err => console.error("Firestore sync error:", err));
 
         await setDoc(doc(db, 'public_profiles', firebaseUser.uid), {
           name: state.user.name,
+          nameLower: state.user.name.trim().toLowerCase(),
           avatarIndex: state.selectedAvatarIndex || 0,
           updatedAt: Date.now(),
         }, { merge: true }).catch(err => console.error("Public profile sync error:", err));
@@ -315,6 +379,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     state.user, state.credits, state.lastCreditUpdate, state.creditRegenActive,
     state.gamesPlayed, state.creditsSpent, state.selectedAvatarIndex, state.luckHistory,
     state.gameStats, state.loginStreak, state.lastStreakDate,
+    state.isPremium, state.premiumPlan, state.premiumExpiresAt, state.gems, state.redeemedCoupons,
     state.selectedLuckyImageIndex, state.lastLuckyImageUpdate, state.luckyImageHistory,
     state.luckyImageHistoryDates, state.seenFortuneIndices, state.friends
   ]);
@@ -340,7 +405,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     : (state.loginStreak || 1);
   const nextRewardCredits = getDailyRewardCredits(nextRewardDay);
 
-  const claimDailyReward = useCallback(() => {
+  const claimDailyReward = useCallback((multiplier: 1 | 2 = 1) => {
     const now = new Date();
     const todayStr = getLocalDateKey(now);
     if (!state.user || state.lastStreakDate === todayStr) return null;
@@ -351,11 +416,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     const isConsecutive = state.lastStreakDate === yesterdayStr;
     const nextStreak = isConsecutive ? (state.loginStreak || 0) + 1 : 1;
-    const bonusCredits = getDailyRewardCredits(nextStreak);
+    const bonusCredits = getDailyRewardCredits(nextStreak) * multiplier;
 
     setState(prev => {
       const nextCredits = prev.credits + bonusCredits;
-      const reachedMax = nextCredits >= MAX_CREDITS;
+      const reachedMax = nextCredits >= creditRegenCap;
       return {
         ...prev,
         loginStreak: nextStreak,
@@ -393,17 +458,31 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
   }, [state.musicEnabled]);
 
-  // Credit regeneration (starts only after credits hit 0, then refills up to MAX_CREDITS)
+  // Credit regeneration:
+  // - Free: only when credits reach 0 -> +1 credit after 20 minutes (does not stack past 1)
+  // - VIP Premium: whenever credits < 20 -> +1 credit every 5 minutes up to 20 credits
   useEffect(() => {
-    const isRegenRunning = Boolean(state.creditRegenActive) || state.credits <= 0;
-    if (!isRegenRunning || state.credits >= MAX_CREDITS) return;
+    const shouldRegen = isPremiumActive
+      ? state.credits < PREMIUM_REGEN_CAP
+      : state.credits <= 0;
 
-    // Ensure timestamp is initialized if user loaded at 0 credits without one
-    if (!state.lastCreditUpdate) {
+    if (!shouldRegen) {
+      if (state.creditRegenActive || state.lastCreditUpdate) {
+        setState(prev => ({
+          ...prev,
+          creditRegenActive: false,
+          lastCreditUpdate: 0,
+        }));
+      }
+      return;
+    }
+
+    // Ensure timestamp is initialized
+    if (!state.lastCreditUpdate || !state.creditRegenActive) {
       setState(prev => ({
         ...prev,
         creditRegenActive: true,
-        lastCreditUpdate: Date.now(),
+        lastCreditUpdate: prev.lastCreditUpdate || Date.now(),
       }));
       return;
     }
@@ -412,25 +491,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const now = Date.now();
       const timePassed = now - state.lastCreditUpdate;
 
-      if (timePassed >= REGEN_TIME && state.credits < MAX_CREDITS) {
-        const creditsToAdd = Math.floor(timePassed / REGEN_TIME);
-        const newCredits = Math.min(MAX_CREDITS, state.credits + creditsToAdd);
-        const reachedMax = newCredits >= MAX_CREDITS;
-        const newLastUpdate = reachedMax ? 0 : state.lastCreditUpdate + creditsToAdd * REGEN_TIME;
+      if (timePassed >= creditRegenMs && state.credits < creditRegenCap) {
+        const creditsToAdd = Math.floor(timePassed / creditRegenMs);
+        const newCredits = Math.min(creditRegenCap, state.credits + creditsToAdd);
+        const reachedCap = newCredits >= creditRegenCap;
+        const newLastUpdate = reachedCap ? 0 : state.lastCreditUpdate + creditsToAdd * creditRegenMs;
 
         setState(prev => ({
           ...prev,
           credits: newCredits,
           lastCreditUpdate: newLastUpdate,
-          creditRegenActive: !reachedMax,
+          creditRegenActive: !reachedCap,
         }));
       }
     };
 
     checkRegen();
-    const interval = setInterval(checkRegen, 10000);
+    const interval = setInterval(checkRegen, 5000);
     return () => clearInterval(interval);
-  }, [state.credits, state.lastCreditUpdate, state.creditRegenActive]);
+  }, [state.credits, state.lastCreditUpdate, state.creditRegenActive, isPremiumActive, creditRegenCap, creditRegenMs]);
 
   const refreshMotto = () => {
     const now = Date.now();
@@ -453,32 +532,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const setCredits = (credits: number) =>
-    setState(prev => ({
-      ...prev,
-      credits,
-      creditRegenActive:
-        credits <= 0 ? true : credits >= MAX_CREDITS ? false : !!prev.creditRegenActive,
-      lastCreditUpdate:
-        credits <= 0
+    setState(prev => {
+      const needsRegen = isPremiumActive ? credits < PREMIUM_REGEN_CAP : credits <= 0;
+      return {
+        ...prev,
+        credits,
+        creditRegenActive: needsRegen,
+        lastCreditUpdate: needsRegen
           ? (prev.creditRegenActive && prev.lastCreditUpdate ? prev.lastCreditUpdate : Date.now())
-          : credits >= MAX_CREDITS
-          ? 0
-          : prev.lastCreditUpdate,
-    }));
+          : 0,
+      };
+    });
   
   const useCredit = () => {
     if (state.credits > 0) {
       setState(prev => {
         const nextCredits = prev.credits - 1;
-        const justHitZero = nextCredits === 0;
-        const nextRegenActive = justHitZero ? true : !!prev.creditRegenActive;
+        const shouldStartRegen = isPremiumActive ? nextCredits < PREMIUM_REGEN_CAP : nextCredits === 0;
         return { 
           ...prev, 
           credits: nextCredits,
           creditsSpent: (prev.creditsSpent || 0) + 1,
-          creditRegenActive: nextRegenActive,
-          // Start credit regeneration timer only once credits reach 0
-          lastCreditUpdate: justHitZero && !prev.creditRegenActive ? Date.now() : prev.lastCreditUpdate
+          creditRegenActive: shouldStartRegen ? true : !!prev.creditRegenActive,
+          lastCreditUpdate: shouldStartRegen && !prev.creditRegenActive ? Date.now() : prev.lastCreditUpdate
         };
       });
       return true;
@@ -489,14 +565,158 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const addCredits = (amount: number) => {
     setState(prev => {
       const nextCredits = prev.credits + amount;
-      const reachedMax = nextCredits >= MAX_CREDITS;
+      const reachedCap = nextCredits >= creditRegenCap;
       return {
         ...prev,
         credits: nextCredits,
-        creditRegenActive: reachedMax ? false : !!prev.creditRegenActive,
-        lastCreditUpdate: reachedMax ? 0 : prev.lastCreditUpdate,
+        creditRegenActive: reachedCap ? false : !!prev.creditRegenActive,
+        lastCreditUpdate: reachedCap ? 0 : prev.lastCreditUpdate,
       };
     });
+  };
+
+  const activatePremium = (plan: 'monthly' | 'yearly') => {
+    const duration = plan === 'yearly' ? YEARLY_DURATION_MS : MONTHLY_DURATION_MS;
+    const expiresAt = Date.now() + duration;
+    setState(prev => {
+      const nextCredits = Math.max(prev.credits, PREMIUM_REGEN_CAP);
+      return {
+        ...prev,
+        isPremium: true,
+        premiumPlan: plan,
+        premiumExpiresAt: expiresAt,
+        credits: nextCredits,
+        creditRegenActive: false,
+        lastCreditUpdate: 0,
+      };
+    });
+    playJackpot();
+    showToast(
+      plan === 'yearly'
+        ? 'Welcome to Lucky VIP (Yearly)! 20 Credits & Ad-Free unlocked!'
+        : 'Welcome to Lucky VIP (Monthly)! 20 Credits & Ad-Free unlocked!',
+      'success'
+    );
+  };
+
+  const cancelPremium = () => {
+    setState(prev => ({
+      ...prev,
+      isPremium: false,
+      premiumPlan: null,
+      premiumExpiresAt: 0,
+    }));
+    showToast('VIP membership deactivated.', 'info');
+  };
+
+  const addGems = (amount: number) => {
+    if (amount <= 0) return;
+    setState(prev => ({
+      ...prev,
+      gems: (prev.gems || 0) + amount,
+    }));
+    playWin();
+    showToast(`+${amount} Gems added to your balance!`, 'success');
+  };
+
+  const convertGemsToCredits = (gemCount: number) => {
+    const currentGems = state.gems || 0;
+    if (gemCount <= 0 || currentGems < gemCount) {
+      showToast('Not enough Gems!', 'error');
+      return false;
+    }
+    const gainedCredits = gemCount * CREDITS_PER_GEM;
+    setState(prev => {
+      const nextCredits = prev.credits + gainedCredits;
+      const reachedCap = nextCredits >= creditRegenCap;
+      return {
+        ...prev,
+        gems: (prev.gems || 0) - gemCount,
+        credits: nextCredits,
+        creditRegenActive: reachedCap ? false : !!prev.creditRegenActive,
+        lastCreditUpdate: reachedCap ? 0 : prev.lastCreditUpdate,
+      };
+    });
+    playWin();
+    showToast(`Converted ${gemCount} Gem${gemCount > 1 ? 's' : ''} → +${gainedCredits} Credits!`, 'success');
+    return true;
+  };
+
+  const DESTINY_WHEEL_COST_GEMS = 25;
+
+  const unlockDestinyWheel = (): boolean => {
+    if (state.destinyWheelUnlocked) return true;
+    const currentGems = state.gems || 0;
+    if (currentGems < DESTINY_WHEEL_COST_GEMS) {
+      return false;
+    }
+    setState(prev => ({
+      ...prev,
+      gems: (prev.gems || 0) - DESTINY_WHEEL_COST_GEMS,
+      destinyWheelUnlocked: true,
+    }));
+    playJackpot();
+    return true;
+  };
+
+  const markDestinyWheelTrialUsed = () => {
+    setState(prev => (prev.destinyWheelTrialUsed ? prev : { ...prev, destinyWheelTrialUsed: true }));
+  };
+
+  const redeemCoupon = async (rawCode: string): Promise<{ ok: boolean; gems?: number; message: string }> => {
+    const code = rawCode.trim().toUpperCase();
+    if (!code) {
+      return { ok: false, message: 'Please enter a coupon code.' };
+    }
+
+    // Built-in unlimited-use coupon
+    if (code === 'MATALAY06') {
+      const rewardGems = 100;
+      setState(prev => ({
+        ...prev,
+        gems: (prev.gems || 0) + rewardGems,
+      }));
+      playJackpot();
+      showToast(`Coupon redeemed! +${rewardGems} Gems added!`, 'success');
+      return { ok: true, gems: rewardGems, message: `+${rewardGems} Gems added to your balance!` };
+    }
+
+    const used = state.redeemedCoupons || [];
+    if (used.includes(code)) {
+      return { ok: false, message: 'You have already redeemed this coupon.' };
+    }
+
+    try {
+      const couponSnap = await getDoc(doc(db, 'coupons', code));
+      if (!couponSnap.exists()) {
+        return { ok: false, message: 'Invalid coupon code.' };
+      }
+
+      const data = couponSnap.data();
+      if (data.active === false) {
+        return { ok: false, message: 'This coupon is no longer active.' };
+      }
+      if (data.expiresAt && Number(data.expiresAt) < Date.now()) {
+        return { ok: false, message: 'This coupon has expired.' };
+      }
+
+      const rewardGems = Number(data.gems) || 0;
+      if (rewardGems <= 0) {
+        return { ok: false, message: 'Invalid coupon reward.' };
+      }
+
+      setState(prev => ({
+        ...prev,
+        gems: (prev.gems || 0) + rewardGems,
+        redeemedCoupons: [...(prev.redeemedCoupons || []), code],
+      }));
+      playJackpot();
+      showToast(`Coupon redeemed! +${rewardGems} Gems added!`, 'success');
+      return { ok: true, gems: rewardGems, message: `+${rewardGems} Gems added to your balance!` };
+    } catch (err) {
+      console.error('Coupon redeem error:', err);
+      return { ok: false, message: 'Could not verify coupon. Please try again.' };
+    }
   };
 
   const setSkipMotto = (skip: boolean) => setState(prev => ({
@@ -674,6 +894,27 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       isDailyRewardModalOpen,
       setDailyRewardModalOpen,
       claimDailyReward,
+      isPremiumActive,
+      creditRegenCap,
+      creditRegenMs,
+      isPremiumModalOpen,
+      setPremiumModalOpen,
+      activatePremium,
+      cancelPremium,
+      gems: state.gems || 0,
+      addGems,
+      convertGemsToCredits,
+      redeemCoupon,
+      destinyWheelUnlocked: Boolean(state.destinyWheelUnlocked),
+      destinyWheelTrialUsed: Boolean(state.destinyWheelTrialUsed),
+      unlockDestinyWheel,
+      markDestinyWheelTrialUsed,
+      isShopModalOpen,
+      setShopModalOpen,
+      language,
+      setLanguage,
+      t,
+      getGameTitle,
     }}>
       {children}
     </AppContext.Provider>

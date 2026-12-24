@@ -2,6 +2,7 @@ import React from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { X, Check, Swords } from 'lucide-react';
 import { useSocket } from '../context/SocketContext';
+import { useAppContext } from '../context/AppContext';
 import { GameId } from '../types';
 
 interface GlobalInvitationsProps {
@@ -9,6 +10,7 @@ interface GlobalInvitationsProps {
 }
 
 const GlobalInvitations: React.FC<GlobalInvitationsProps> = ({ onAccept }) => {
+  const { t, getGameTitle } = useAppContext();
   const { 
     socket, 
     invitation, setInvitation, 
@@ -87,7 +89,7 @@ const GlobalInvitations: React.FC<GlobalInvitationsProps> = ({ onAccept }) => {
         </div>
         <div>
           <p className="text-sm font-black text-slate-800 leading-tight">
-            <span className="text-red-500">{from}</span> challenged you!
+            <span className="text-red-500">{from}</span> {t('challenge.challengedYou')}
           </p>
           <p className="text-xs font-bold text-slate-400 mt-0.5">{gameTitle}</p>
         </div>
@@ -112,12 +114,12 @@ const GlobalInvitations: React.FC<GlobalInvitationsProps> = ({ onAccept }) => {
   return (
     <div className="fixed top-4 left-0 w-full z-[120] pointer-events-none flex flex-col items-center px-4">
       <AnimatePresence>
-        {invitation && renderToast('rps-inv', invitation.from, 'Rock Paper Scissors', () => setInvitation(null), handleAcceptRps)}
-        {shortStrawInvite && renderToast('shortstraw-inv', shortStrawInvite.from, 'Short Straw', () => setShortStrawInvite(null), handleAcceptShortStraw)}
-        {spinBottleInvite && renderToast('spinbottle-inv', spinBottleInvite.from, 'Spin the Bottle', () => setSpinBottleInvite(null), handleAcceptSpinBottle)}
-        {brideBouquetInvite && renderToast('bridebouquet-inv', brideBouquetInvite.from, 'Bride Bouquet', () => setBrideBouquetInvite(null), handleAcceptBrideBouquet)}
-        {wheelOfFortuneInvite && renderToast('wheelfortune-inv', wheelOfFortuneInvite.from, 'Wheel of Fortune', () => setWheelOfFortuneInvite(null), handleAcceptWheelOfFortune)}
-        {coinFlipInvite && renderToast('coinflip-inv', coinFlipInvite.from, 'Coin Flip', () => setCoinFlipInvite(null), handleAcceptCoinFlip)}
+        {invitation && renderToast('rps-inv', invitation.from, getGameTitle('rps'), () => setInvitation(null), handleAcceptRps)}
+        {shortStrawInvite && renderToast('shortstraw-inv', shortStrawInvite.from, getGameTitle('short-straw'), () => setShortStrawInvite(null), handleAcceptShortStraw)}
+        {spinBottleInvite && renderToast('spinbottle-inv', spinBottleInvite.from, getGameTitle('spin-bottle'), () => setSpinBottleInvite(null), handleAcceptSpinBottle)}
+        {brideBouquetInvite && renderToast('bridebouquet-inv', brideBouquetInvite.from, getGameTitle('bride-bouquet'), () => setBrideBouquetInvite(null), handleAcceptBrideBouquet)}
+        {wheelOfFortuneInvite && renderToast('wheelfortune-inv', wheelOfFortuneInvite.from, getGameTitle('wheel-of-fortune'), () => setWheelOfFortuneInvite(null), handleAcceptWheelOfFortune)}
+        {coinFlipInvite && renderToast('coinflip-inv', coinFlipInvite.from, getGameTitle('coin-flip'), () => setCoinFlipInvite(null), handleAcceptCoinFlip)}
       </AnimatePresence>
     </div>
   );

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Power, RotateCcw, Smile, Clover } from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
+import { pickLang } from '../i18n/translations';
 import { triggerConfetti } from '../utils/confetti';
 import { hapticsService } from '../services/hapticsService';
 import ShareResult from './ShareResult';
@@ -39,11 +40,112 @@ const RED_SLOGANS = [
   "WALK AWAY."
 ];
 
+const GREEN_SLOGANS_TR = [
+  "HEMEN YAP!",
+  "DURMA, BAŞLA!",
+  "TEREDDÜT ETME!",
+  "ŞANSINI DENE!",
+  "HAREKETE GEÇ!"
+];
+
+const YELLOW_SLOGANS_TR = [
+  "BİRAZ BEKLE.",
+  "HENÜZ DEĞİL.",
+  "ZAMAN TANI.",
+  "İYİCE DÜŞÜN.",
+  "SABIRLI OL.",
+  "FRENE BAS.",
+  "KARAR İÇİN ERKEN."
+];
+
+const RED_SLOGANS_TR = [
+  "SAKİN OL, YAPMA!",
+  "BAŞKA BİR YOL DENE.",
+  "PLANINI DEĞİŞTİR.",
+  "VAZGEÇ VE UZAKLAŞ."
+];
+
+const GREEN_SLOGANS_DE = [
+  "MACH ES!",
+  "LOS GEHT'S!",
+  "ZÖGERE NICHT!",
+  "NUTZ DIE CHANCE!",
+  "LEG LOS!"
+];
+
+const YELLOW_SLOGANS_DE = [
+  "WARTE KURZ.",
+  "NOCH NICHT.",
+  "GIB DIR ZEIT.",
+  "DENK NACH.",
+  "HAB GEDULD.",
+  "BREMS KURZ AB.",
+  "ZU FRÜH."
+];
+
+const RED_SLOGANS_DE = [
+  "LASS ES LIEBER!",
+  "PROBIER WAS ANDERES.",
+  "ÄNDERE DEN PLAN.",
+  "GEH WEITER."
+];
+
+const GREEN_SLOGANS_FR = [
+  "FONCE !",
+  "FAIS-LE !",
+  "N'HÉSITE PAS !",
+  "TENTE TA CHANCE !",
+  "LANCE-TOI !"
+];
+
+const YELLOW_SLOGANS_FR = [
+  "ATTENDS UN PEU.",
+  "PAS ENCORE.",
+  "PRENDS TON TEMPS.",
+  "RÉFLÉCHIS BIEN.",
+  "SOIS PATIENT.",
+  "RALENTIS UN PEU.",
+  "TROP TÔT."
+];
+
+const RED_SLOGANS_FR = [
+  "NE LE FAIS PAS !",
+  "ESSAIE AUTRE CHOSE.",
+  "CHANGE DE PLAN.",
+  "PASSE TON CHEMIN."
+];
+
+const GREEN_SLOGANS_ES = [
+  "¡HAZLO YA!",
+  "¡ADELANTE!",
+  "¡NO LO DUDES!",
+  "¡APROVECHA LA OPORTUNIDAD!",
+  "¡DA EL PASO!"
+];
+
+const YELLOW_SLOGANS_ES = [
+  "ESPERA UN POCO.",
+  "TODAVÍA NO.",
+  "DATE TIEMPO.",
+  "PIÉNSALO BIEN.",
+  "TEN PACIENCIA.",
+  "PISA EL FRENO.",
+  "MUY PRONTO."
+];
+
+const RED_SLOGANS_ES = [
+  "¡NO LO HAGAS!",
+  "PRUEBA OTRA COSA.",
+  "CAMBIA DE PLAN.",
+  "ALÉJATE."
+];
+
 // Progressive deceleration cadence (~2.8s total) for exciting suspense
 const FLASH_DELAYS_MS = [75, 80, 85, 95, 105, 115, 130, 150, 175, 205, 240, 285, 340, 410, 490];
 
 const FateLightGame: React.FC<FateLightGameProps> = ({ onUseCredit, onShowAd }) => {
-  const { playClick, playLose, stopAllGameSounds, recordGameResult, playJackpot } = useAppContext();
+  const { playClick, playLose, stopAllGameSounds, recordGameResult, playJackpot, language, getGameTitle } = useAppContext();
+  const L = <T,>(en: T, tr: T, de: T, fr: T, es: T) => pickLang(language, { en, tr, de, fr, es });
   
   const [gameState, setGameState] = useState<GameState>('idle');
   const [activeLights, setActiveLights] = useState<LightColor[]>(['red', 'yellow', 'green']);
@@ -51,6 +153,8 @@ const FateLightGame: React.FC<FateLightGameProps> = ({ onUseCredit, onShowAd }) 
   const [resultSlogan, setResultSlogan] = useState<string | null>(null);
 
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const lastLightRef = useRef<LightColor | null>(null);
+  const lastSloganRef = useRef<string | null>(null);
 
   useEffect(() => {
     return () => {
@@ -97,15 +201,20 @@ const FateLightGame: React.FC<FateLightGameProps> = ({ onUseCredit, onShowAd }) 
   };
 
   const finishGame = (colors: LightColor[]) => {
-    const finalColor = colors[Math.floor(Math.random() * colors.length)];
+    const colorPool = colors.length > 1 ? colors.filter(c => c !== lastLightRef.current) : colors;
+    const finalColor = colorPool[Math.floor(Math.random() * colorPool.length)];
+    lastLightRef.current = finalColor;
     setActiveLights([finalColor]);
     setResultLight(finalColor);
     
     let sloganArr: string[] = [];
-    if (finalColor === 'green') sloganArr = GREEN_SLOGANS;
-    else if (finalColor === 'yellow') sloganArr = YELLOW_SLOGANS;
-    else sloganArr = RED_SLOGANS;
-    setResultSlogan(sloganArr[Math.floor(Math.random() * sloganArr.length)]);
+    if (finalColor === 'green') sloganArr = L(GREEN_SLOGANS, GREEN_SLOGANS_TR, GREEN_SLOGANS_DE, GREEN_SLOGANS_FR, GREEN_SLOGANS_ES);
+    else if (finalColor === 'yellow') sloganArr = L(YELLOW_SLOGANS, YELLOW_SLOGANS_TR, YELLOW_SLOGANS_DE, YELLOW_SLOGANS_FR, YELLOW_SLOGANS_ES);
+    else sloganArr = L(RED_SLOGANS, RED_SLOGANS_TR, RED_SLOGANS_DE, RED_SLOGANS_FR, RED_SLOGANS_ES);
+    const sloganPool = sloganArr.length > 1 ? sloganArr.filter(s => s !== lastSloganRef.current) : sloganArr;
+    const chosenSlogan = sloganPool[Math.floor(Math.random() * sloganPool.length)];
+    lastSloganRef.current = chosenSlogan;
+    setResultSlogan(chosenSlogan);
     
     setGameState('result');
     
@@ -280,7 +389,11 @@ const FateLightGame: React.FC<FateLightGameProps> = ({ onUseCredit, onShowAd }) 
                          textShadow: `0 0 10px ${glowColor}0.8)` 
                        }}
                      >
-                       {color === 'red' ? 'STOP!' : color === 'yellow' ? 'WAIT!' : 'GO!'}
+                       {color === 'red'
+                         ? L('STOP!', 'DUR!', 'STOPP!', 'STOP !', '¡ALTO!')
+                         : color === 'yellow'
+                         ? L('WAIT!', 'BEKLE!', 'WARTE!', 'ATTENDS !', '¡ESPERA!')
+                         : L('GO!', 'GEÇ!', 'LOS!', 'VAS-Y !', '¡DALE!')}
                      </motion.span>
                    )}
                 </div>
@@ -296,7 +409,13 @@ const FateLightGame: React.FC<FateLightGameProps> = ({ onUseCredit, onShowAd }) 
         {/* Left Sticker */}
         <div className="px-3 py-2 bg-slate-800/80 border border-slate-700/50 rounded-xl flex flex-col items-center justify-center shadow-xl shadow-black/20 backdrop-blur-md rotate-[-20deg]">
           <span className="text-slate-300 font-medium tracking-wide text-[13px] sm:text-[15px] text-center drop-shadow-md leading-tight">
-            Trust your<br />choices
+            {L(
+              <>Trust your<br />choices</>,
+              <>Seçimlerine<br />güven</>,
+              <>Vertraue deiner<br />Wahl</>,
+              <>Fais confiance<br />à tes choix</>,
+              <>Confía en<br />tus decisiones</>
+            )}
           </span>
           <Clover className="text-yellow-400 drop-shadow-[0_0_5px_rgba(250,204,21,0.5)] mt-1" size={16} />
         </div>
@@ -304,7 +423,13 @@ const FateLightGame: React.FC<FateLightGameProps> = ({ onUseCredit, onShowAd }) 
         {/* Right Sticker */}
         <div className="px-3 py-2 bg-slate-800/80 border border-slate-700/50 rounded-xl flex flex-col items-center justify-center shadow-xl shadow-black/20 backdrop-blur-md rotate-[20deg]">
           <span className="text-slate-300 font-medium tracking-wide text-[13px] sm:text-[15px] text-center drop-shadow-md leading-tight">
-            There is no<br />wrong choice!
+            {L(
+              <>There is no<br />wrong choice!</>,
+              <>Yanlış seçim<br />yoktur!</>,
+              <>Es gibt keine<br />falsche Wahl!</>,
+              <>Il n’y a aucun<br />mauvais choix !</>,
+              <>¡No hay una<br />mala elección!</>
+            )}
           </span>
           <Smile className="text-yellow-400 drop-shadow-[0_0_5px_rgba(250,204,21,0.5)] mt-1" size={16} />
         </div>
@@ -325,8 +450,12 @@ const FateLightGame: React.FC<FateLightGameProps> = ({ onUseCredit, onShowAd }) 
           <div className="absolute top-[3%] left-[12%] right-[12%] h-[35%] bg-gradient-to-b from-white/70 to-transparent rounded-[100%] pointer-events-none" />
           
           <div className="flex flex-col items-center justify-center gap-0 z-10 relative mt-1">
-            <span className="text-white font-black text-2xl sm:text-3xl tracking-wide drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)] leading-none">TAP</span>
-            <span className="text-white font-bold text-[10px] sm:text-xs drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)] leading-none text-red-100/90 uppercase tracking-wider mt-1">to decide</span>
+            <span className="text-white font-black text-2xl sm:text-3xl tracking-wide drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)] leading-none">
+              {L('TAP', 'DOKUN', 'TIPPEN', 'APPUYER', 'TOCA')}
+            </span>
+            <span className="text-white font-bold text-[10px] sm:text-xs drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)] leading-none text-red-100/90 uppercase tracking-wider mt-1">
+              {L('to decide', 'karar ver', 'zum Entscheiden', 'pour décider', 'para decidir')}
+            </span>
           </div>
         </motion.button>
 
@@ -338,7 +467,7 @@ const FateLightGame: React.FC<FateLightGameProps> = ({ onUseCredit, onShowAd }) 
               exit={{ opacity: 0, y: 8 }}
               className="w-full max-w-[200px]"
             >
-              <ShareResult gameName="Fate Light" />
+              <ShareResult gameName={getGameTitle('fate-light')} />
             </motion.div>
           )}
         </AnimatePresence>

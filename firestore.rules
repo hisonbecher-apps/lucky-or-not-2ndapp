@@ -12,5 +12,23 @@ service cloud.firestore {
       allow read: if request.auth != null;
       allow write: if request.auth != null && request.auth.uid == userId;
     }
+
+    // Reward coupon codes: authenticated users can look up a single exact code, never list or write
+    match /coupons/{couponCode} {
+      allow get: if request.auth != null;
+      allow list, write: if false;
+    }
+
+    // Player language vote counters (admin views report in Firebase Console)
+    match /language_requests/{langSlug} {
+      allow create, update: if request.auth != null;
+      allow read, delete: if false;
+    }
+
+    // Append-only log of individual language requests
+    match /language_request_logs/{logId} {
+      allow create: if request.auth != null;
+      allow read, update, delete: if false;
+    }
   }
 }

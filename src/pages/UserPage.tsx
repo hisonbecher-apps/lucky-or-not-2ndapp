@@ -1,7 +1,7 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useAppContext } from '../context/AppContext';
-import { Share2, Users, TrendingUp, Calendar, Globe, Edit3, Loader2, Sparkles, Plus, X, Trash2, Flame, Trophy, Gamepad2 } from 'lucide-react';
+import { Share2, Users, TrendingUp, Calendar, Globe, Edit3, Loader2, Sparkles, Plus, X, Trash2, Flame, Trophy, Gamepad2, Crown } from 'lucide-react';
 import { useDragToScroll } from '../hooks/useDragToScroll';
 import { AVATARS, getAvatarUrl } from '../lib/avatarUtils';
 import { toPng } from 'html-to-image';
@@ -12,22 +12,24 @@ import WeeklyLuck, { DayLuckStatus } from '../components/WeeklyLuck';
 import LuckScales from '../components/LuckScales';
 import { Sun, CloudRain } from 'lucide-react';
 import GlobalHeader from '../components/GlobalHeader';
+import VipAvatar from '../components/VipAvatar';
 import ImageZoomModal from '../components/ImageZoomModal';
 import { getLocalDateKey } from '../utils/date';
-import { getDailyMottoImage } from '../utils/dailyMotto';
+import { getDailyMottoImage, getMottoTranslation } from '../utils/dailyMotto';
 
 interface UserPageProps {
   onBack: () => void;
 }
 
 const UserPage: React.FC<UserPageProps> = ({ onBack }) => {
-  const { user, friends, playClick, selectedAvatarIndex, setAvatarIndex, luckHistory, gameStats, loginStreak, gamesPlayed, addFriend, removeFriend, showToast, canClaimDailyReward, setDailyRewardModalOpen } = useAppContext();
+  const { user, friends, playClick, selectedAvatarIndex, setAvatarIndex, luckHistory, gameStats, loginStreak, gamesPlayed, addFriend, removeFriend, showToast, canClaimDailyReward, setDailyRewardModalOpen, isPremiumActive, setPremiumModalOpen, language, t } = useAppContext();
   const scrollRef = useDragToScroll();
   const profileRef = React.useRef<HTMLDivElement>(null);
   const [isPickerOpen, setIsPickerOpen] = React.useState(false);
   const [isSharing, setIsSharing] = React.useState(false);
   const [zoomedType, setZoomedType] = React.useState<'daily' | 'weekly' | 'monthly' | 'yearly' | 'motto' | null>(null);
   const [dailyMottoImage, setDailyMottoImage] = React.useState<string | null>(null);
+  const dailyMottoTranslation = getMottoTranslation(dailyMottoImage, language);
   const [isAddingFriend, setIsAddingFriend] = React.useState(false);
   const [newFriendName, setNewFriendName] = React.useState('');
 
@@ -148,7 +150,8 @@ const UserPage: React.FC<UserPageProps> = ({ onBack }) => {
 
   const luckIndicators = [
     {
-      label: 'Daily',
+      id: 'daily' as const,
+      label: t('profile.daily'),
       stats: todayStats.total > 0 ? `${todayStats.wins}/${todayStats.total}` : '0/0',
       score: todayPercentage,
       icon: dailyLuckImage ? (
@@ -160,21 +163,24 @@ const UserPage: React.FC<UserPageProps> = ({ onBack }) => {
       isLucky: isTodayLucky
     },
     {
-      label: 'Weekly',
+      id: 'weekly' as const,
+      label: t('profile.weekly'),
       stats: `${luckyDaysWeekly}/7`,
       score: Math.round((luckyDaysWeekly / 7) * 100) || 0,
       icon: <Calendar size={16} />,
       color: 'text-blue-500'
     },
     {
-      label: 'Monthly',
+      id: 'monthly' as const,
+      label: t('profile.monthly'),
       stats: `${luckyDaysMonthly}/${daysInMonth}`,
       score: monthlyScore,
       icon: <TrendingUp size={16} />,
       color: 'text-purple-500'
     },
     {
-      label: 'Yearly',
+      id: 'yearly' as const,
+      label: t('profile.yearly'),
       stats: `${luckyDaysYearly}/365`,
       score: Math.round((luckyDaysYearly / 365) * 100) || 0,
       icon: <Globe size={16} />,
@@ -271,12 +277,12 @@ const UserPage: React.FC<UserPageProps> = ({ onBack }) => {
   };
 
   return (
-    <div className="h-full w-full flex flex-col bg-slate-50">
+    <div className="h-full w-full flex flex-col bg-slate-50 overflow-hidden">
       <GlobalHeader onBack={onBack} onOpenProfile={() => { }} />
 
       <div
         ref={scrollRef}
-        className="flex-1 px-6 space-y-6 overflow-y-auto pb-8 select-none"
+        className="flex-1 min-h-0 px-6 space-y-6 overflow-y-auto touch-pan-y pb-12 select-none"
       >
         <div className="flex justify-end items-center pt-4">
           <button
@@ -285,20 +291,21 @@ const UserPage: React.FC<UserPageProps> = ({ onBack }) => {
             className="flex items-center gap-2 px-4 py-2 bg-emerald-500 text-white rounded-xl shadow-lg shadow-emerald-500/10 active:scale-95 transition-all disabled:opacity-50 text-sm font-bold"
           >
             {isSharing ? <Loader2 size={16} className="animate-spin" /> : <Share2 size={16} />}
-            Share
+            {t('common.share')}
           </button>
         </div>
 
         <div ref={profileRef} className="space-y-6 pt-2 pb-4">
           {/* Profile Card */}
-          <div className="relative overflow-hidden bg-white p-6 rounded-[2.5rem] shadow-sm border border-slate-100">
-            <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-500/5 rounded-full -mr-16 -mt-16 blur-3xl" />
+          <div className={`relative overflow-hidden bg-white p-6 rounded-[2.5rem] shadow-sm border ${isPremiumActive ? 'border-amber-300/80 ring-2 ring-amber-200/50' : 'border-slate-100'}`}>
+            <div className={`absolute top-0 right-0 w-36 h-36 rounded-full -mr-16 -mt-16 blur-3xl ${isPremiumActive ? 'bg-amber-400/20' : 'bg-emerald-500/5'}`} />
 
             <div className="flex flex-col items-center text-center relative z-10">
               <div className="relative group">
-                <div className="w-24 h-24 bg-white rounded-[2rem] flex items-center justify-center overflow-hidden shadow-xl shadow-emerald-500/20 mb-4 border-4 border-white">
-                  <img
-                    src={getAvatarUrl(selectedAvatarIndex)}
+                <div className={`w-24 h-24 bg-white rounded-[2rem] flex items-center justify-center overflow-hidden shadow-xl mb-4 border-4 ${isPremiumActive ? 'border-amber-300 ring-2 ring-amber-300/40 shadow-amber-300/45' : 'border-white shadow-emerald-500/20'}`}>
+                  <VipAvatar
+                    avatarSrc={getAvatarUrl(selectedAvatarIndex)}
+                    isPremium={isPremiumActive}
                     alt="Avatar"
                     className="w-full h-full object-cover"
                   />
@@ -311,22 +318,96 @@ const UserPage: React.FC<UserPageProps> = ({ onBack }) => {
                 </button>
               </div>
               <h2 className="text-xl font-black text-slate-900">{user?.name}</h2>
+              {isPremiumActive ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    playClick();
+                    setPremiumModalOpen(true);
+                  }}
+                  className="mt-2 inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-gradient-to-r from-emerald-900 to-teal-900 border border-amber-300/80 text-amber-200 font-black text-[10px] uppercase tracking-[0.2em] shadow-sm active:scale-95 transition-transform"
+                >
+                  <Crown size={12} className="text-amber-300" />
+                  {t('profile.vipMember')}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    playClick();
+                    setPremiumModalOpen(true);
+                  }}
+                  className="mt-2 inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-700 font-black text-[10px] uppercase tracking-[0.18em] active:scale-95 transition-all"
+                >
+                  <Crown size={12} className="text-amber-500" />
+                  {t('profile.upgradeVip')}
+                </button>
+              )}
             </div>
 
             {/* Streak, Best Game & Games Played Strip */}
             {(() => {
-              const GAME_LABELS: Record<string, string> = {
-                coin: 'Coin Flip',
-                rps: 'RPS',
-                wheel: 'Wheel',
-                daisy: 'Daisy Love',
-                straw: 'Short Straw',
-                bouquet: 'Bouquet',
-                luckyimage: 'Lucky Image',
-                'fate-light': 'Fate Light',
-                'magic-8-ball': '8-Ball',
-              };
-              let bestGameLabel = 'Play more';
+              const GAME_LABELS: Record<string, string> =
+                language === 'tr'
+                  ? {
+                      coin: 'Yazı Tura',
+                      rps: 'TKM',
+                      wheel: 'Çarkıfelek',
+                      daisy: 'Papatya Falı',
+                      straw: 'Kısa Çöp',
+                      bouquet: 'Buket',
+                      luckyimage: 'Şanslı Resim',
+                      'fate-light': 'Kader Işığım',
+                      'magic-8-ball': '8 Topu',
+                    }
+                  : language === 'de'
+                  ? {
+                      coin: 'Münzwurf',
+                      rps: 'SSP',
+                      wheel: 'Glücksrad',
+                      daisy: 'Gänseblümchen',
+                      straw: 'Strohhalm',
+                      bouquet: 'Brautstrauß',
+                      luckyimage: 'Glücksbild',
+                      'fate-light': 'Schicksalslicht',
+                      'magic-8-ball': '8-Kugel',
+                    }
+                  : language === 'fr'
+                  ? {
+                      coin: 'Pile ou Face',
+                      rps: 'PFC',
+                      wheel: 'Roue',
+                      daisy: 'Marguerite',
+                      straw: 'Courte Paille',
+                      bouquet: 'Bouquet',
+                      luckyimage: 'Image Chance',
+                      'fate-light': 'Lumière Destin',
+                      'magic-8-ball': 'Boule 8',
+                    }
+                  : language === 'es'
+                  ? {
+                      coin: 'Cara o Cruz',
+                      rps: 'PPT',
+                      wheel: 'Ruleta',
+                      daisy: 'Margarita',
+                      straw: 'Pajita Corta',
+                      bouquet: 'Ramo',
+                      luckyimage: 'Imagen Suerte',
+                      'fate-light': 'Luz Destino',
+                      'magic-8-ball': 'Bola 8',
+                    }
+                  : {
+                      coin: 'Coin Flip',
+                      rps: 'RPS',
+                      wheel: 'Wheel',
+                      daisy: 'Daisy Love',
+                      straw: 'Short Straw',
+                      bouquet: 'Bouquet',
+                      luckyimage: 'Lucky Image',
+                      'fate-light': 'Fate Light',
+                      'magic-8-ball': '8-Ball',
+                    };
+              let bestGameLabel = t('profile.playMore');
               let bestRate = -1;
               (Object.entries(gameStats || {}) as [string, { wins: number; total: number }][]).forEach(([gid, st]) => {
                 if (st.total > 0) {
@@ -356,17 +437,17 @@ const UserPage: React.FC<UserPageProps> = ({ onBack }) => {
                     )}
                     <Flame size={15} className="text-amber-500 mb-1" />
                     <span className="text-xs font-black text-slate-800">{loginStreak || 1}d</span>
-                    <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Streak</span>
+                    <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">{t('profile.streak')}</span>
                   </button>
                   <div className="bg-emerald-50/70 rounded-2xl p-2.5 flex flex-col items-center text-center">
                     <Trophy size={15} className="text-emerald-500 mb-1" />
                     <span className="text-[11px] font-black text-slate-800 truncate w-full">{bestGameLabel}</span>
-                    <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Luckiest</span>
+                    <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">{t('profile.luckiest')}</span>
                   </div>
                   <div className="bg-indigo-50/70 rounded-2xl p-2.5 flex flex-col items-center text-center">
                     <Gamepad2 size={15} className="text-indigo-500 mb-1" />
                     <span className="text-xs font-black text-slate-800">{gamesPlayed || 0}</span>
-                    <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Played</span>
+                    <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">{t('profile.played')}</span>
                   </div>
                 </div>
               );
@@ -379,7 +460,7 @@ const UserPage: React.FC<UserPageProps> = ({ onBack }) => {
             <div className="space-y-2">
               <div className="flex items-center gap-2 px-2">
                 <Sparkles size={18} className="text-amber-500" />
-                <h3 className="font-black text-slate-900 uppercase tracking-widest text-xs">Daily Motto</h3>
+                <h3 className="font-black text-slate-900 uppercase tracking-widest text-xs">{t('profile.dailyMotto')}</h3>
               </div>
               <button
                 onClick={() => { playClick(); setZoomedType('motto'); }}
@@ -391,6 +472,13 @@ const UserPage: React.FC<UserPageProps> = ({ onBack }) => {
                   className="absolute inset-0 w-full h-full object-cover"
                 />
               </button>
+              {dailyMottoTranslation && (
+                <div className="px-4 py-2.5 rounded-2xl bg-amber-50/90 border border-amber-200/70 text-center">
+                  <p className="text-xs font-bold italic text-amber-950 leading-snug">
+                    “{dailyMottoTranslation}”
+                  </p>
+                </div>
+              )}
             </div>
           )}
 
@@ -399,10 +487,10 @@ const UserPage: React.FC<UserPageProps> = ({ onBack }) => {
             {/* Top Row: Daily, Weekly, Monthly */}
             <div className="grid grid-cols-3 gap-3">
               {luckIndicators.slice(0, 3).map((indicator) => {
-                const isDaily = indicator.label === 'Daily';
+                const isDaily = indicator.id === 'daily';
 
                 return (
-                  <div key={indicator.label} className="flex flex-col gap-2">
+                  <div key={indicator.id} className="flex flex-col gap-2">
                     {/* Label Above */}
                     <div className="text-center">
                       <div className="text-[10px] font-black text-slate-900 uppercase tracking-tighter leading-tight">
@@ -414,8 +502,8 @@ const UserPage: React.FC<UserPageProps> = ({ onBack }) => {
                     </div>
 
                     <button
-                      onClick={() => { playClick(); setZoomedType(indicator.label.toLowerCase() as any); }}
-                      className={`bg-white rounded-[1.5rem] shadow-sm flex flex-col items-center justify-center relative overflow-hidden aspect-square transition-all duration-500 active:scale-95 ${indicator.label === 'Monthly' && monthlyStats.total > 0
+                      onClick={() => { playClick(); setZoomedType(indicator.id); }}
+                      className={`bg-white rounded-[1.5rem] shadow-sm flex flex-col items-center justify-center relative overflow-hidden aspect-square transition-all duration-500 active:scale-95 ${indicator.id === 'monthly' && monthlyStats.total > 0
                         ? (monthlyScore > 50
                           ? 'border-4 border-emerald-500 shadow-[0_0_20px_rgba(16,185,129,0.4)]'
                           : (monthlyScore < 50
@@ -429,9 +517,9 @@ const UserPage: React.FC<UserPageProps> = ({ onBack }) => {
                       ) : (
                         <div className="flex flex-col items-center justify-center h-full w-full">
                           <div className="flex-1 flex items-center justify-center w-full">
-                            {indicator.label === 'Weekly' ? (
+                            {indicator.id === 'weekly' ? (
                               <WeeklyLuck days={weeklyCloverData} />
-                            ) : indicator.label === 'Monthly' ? (
+                            ) : indicator.id === 'monthly' ? (
                               <LuckScales
                                 status={
                                   monthlyStats.total === 0 || monthlyScore === 50 ? 'balanced' :
@@ -487,18 +575,18 @@ const UserPage: React.FC<UserPageProps> = ({ onBack }) => {
             <div className="flex items-center justify-between px-2">
               <div className="flex items-center gap-2">
                 <Users size={18} className="text-slate-400" />
-                <h3 className="font-black text-slate-900 uppercase tracking-widest text-xs">Friends</h3>
+                <h3 className="font-black text-slate-900 uppercase tracking-widest text-xs">{t('profile.friends')}</h3>
                 {!isAddingFriend && (
                   <button
                     onClick={() => { setIsAddingFriend(true); playClick(); }}
                     className="ml-2 flex items-center gap-1 text-[10px] font-black text-emerald-500 bg-emerald-50 px-2 py-1 rounded-full hover:bg-emerald-100 transition-all active:scale-95 border border-emerald-100 shadow-sm shadow-emerald-500/5"
                   >
-                    <Plus size={10} /> Add
+                    <Plus size={10} /> {t('profile.add')}
                   </button>
                 )}
               </div>
               <span className="text-[10px] font-bold text-slate-400 bg-slate-100 px-2 py-0.5 rounded-full uppercase">
-                {friends?.length || 0} Total
+                {t('profile.total', { count: friends?.length || 0 })}
               </span>
             </div>
 
@@ -515,17 +603,27 @@ const UserPage: React.FC<UserPageProps> = ({ onBack }) => {
                     <input
                       autoFocus
                       type="text"
-                      placeholder="Type bot name (e.g. Blondie8)..."
+                      placeholder={t('profile.enterPlayerName')}
                       value={newFriendName}
                       onChange={(e) => setNewFriendName(e.target.value)}
                       onKeyDown={(e) => {
-                        if (e.key === 'Escape') {
+                        if (e.key === 'Enter') {
+                          handleAddFriend();
+                        } else if (e.key === 'Escape') {
                           setIsAddingFriend(false);
                           setNewFriendName('');
                         }
                       }}
                       className="flex-1 bg-transparent px-3 py-2 text-sm font-bold text-slate-800 placeholder:text-slate-300 focus:outline-none"
                     />
+                    <button
+                      type="button"
+                      onClick={handleAddFriend}
+                      disabled={!newFriendName.trim()}
+                      className="px-3 py-1.5 bg-emerald-500 disabled:bg-slate-200 text-white rounded-xl text-xs font-black active:scale-95 transition-all"
+                    >
+                      {t('profile.add')}
+                    </button>
                     <button
                       onClick={() => { setIsAddingFriend(false); setNewFriendName(''); }}
                       className="p-2 text-slate-400 hover:bg-slate-50 rounded-xl transition-colors"
@@ -553,7 +651,7 @@ const UserPage: React.FC<UserPageProps> = ({ onBack }) => {
                         <div className="flex items-center gap-1.5">
                           <div className={`w-1.5 h-1.5 rounded-full ${friend.isOnline ? 'bg-emerald-500 animate-pulse' : 'bg-slate-300'}`} />
                           <span className="text-[10px] text-slate-400 font-medium uppercase tracking-tight">
-                            {friend.isOnline ? 'Active' : 'Offline'}
+                            {friend.isOnline ? t('common.online') : t('common.offline')}
                           </span>
                         </div>
                       </div>
@@ -573,7 +671,7 @@ const UserPage: React.FC<UserPageProps> = ({ onBack }) => {
               ) : (
                 <div className="bg-white p-8 rounded-3xl border-2 border-dashed border-slate-200 flex flex-col items-center justify-center text-slate-400">
                   <Users size={32} className="mb-2 opacity-20" />
-                  <p className="text-[10px] font-bold uppercase tracking-widest">No friends yet</p>
+                  <p className="text-[10px] font-bold uppercase tracking-widest">{t('profile.noFriends')}</p>
                 </div>
               )}
             </div>
@@ -585,8 +683,8 @@ const UserPage: React.FC<UserPageProps> = ({ onBack }) => {
       <ImageZoomModal
         isOpen={zoomedType === 'motto' && !!dailyMottoImage}
         src={dailyMottoImage}
-        alt="Daily Motto"
-        caption="Daily Motto"
+        alt={t('profile.dailyMotto')}
+        caption={dailyMottoTranslation ? `“${dailyMottoTranslation}”` : t('profile.dailyMotto')}
         onClose={() => setZoomedType(null)}
       />
 
@@ -640,10 +738,10 @@ const UserPage: React.FC<UserPageProps> = ({ onBack }) => {
             {/* Info Overlay */}
             <div className="absolute top-0 left-0 right-0 p-8 flex flex-col items-center gap-2 bg-gradient-to-b from-black/40 to-transparent pointer-events-none">
               {(() => {
-                const indicator = luckIndicators.find(i => i.label.toLowerCase() === zoomedType);
+                const indicator = luckIndicators.find(i => i.id === zoomedType);
                 if (!indicator) return (
                   <div className="px-4 py-1.5 bg-black/20 backdrop-blur-sm rounded-full text-white/90 text-[10px] font-black uppercase tracking-widest">
-                    Click to Close
+                    {t('common.close')}
                   </div>
                 );
 
@@ -663,7 +761,7 @@ const UserPage: React.FC<UserPageProps> = ({ onBack }) => {
                       </div>
                     </div>
                     <div className="mt-2 px-3 py-1 bg-black/20 backdrop-blur-sm rounded-full text-white/60 text-[9px] font-bold uppercase tracking-[0.2em]">
-                      Click to Close
+                      {t('common.close')}
                     </div>
                   </>
                 );
@@ -688,12 +786,12 @@ const UserPage: React.FC<UserPageProps> = ({ onBack }) => {
             className="relative w-full max-w-sm bg-white rounded-[2.5rem] overflow-hidden shadow-2xl flex flex-col max-h-[70vh]"
           >
             <div className="p-6 border-b border-slate-100 flex items-center justify-between">
-              <h3 className="font-black text-slate-900 uppercase tracking-widest text-sm">Select Avatar</h3>
+              <h3 className="font-black text-slate-900 uppercase tracking-widest text-sm">{t('profile.chooseAvatar')}</h3>
               <button
                 onClick={() => setIsPickerOpen(false)}
                 className="text-slate-400 hover:text-slate-600"
               >
-                Cancel
+                {t('common.cancel')}
               </button>
             </div>
             <div className="p-6 overflow-y-auto grid grid-cols-3 gap-4">

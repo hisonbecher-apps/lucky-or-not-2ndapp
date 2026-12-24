@@ -37,6 +37,7 @@ interface SortableGameItemProps {
 }
 
 const SortableGameItem: React.FC<SortableGameItemProps> = ({ id, game, onOpenGame, wasDraggingRef }) => {
+  const { getGameTitle } = useAppContext();
   const {
     attributes,
     listeners,
@@ -86,7 +87,7 @@ const SortableGameItem: React.FC<SortableGameItemProps> = ({ id, game, onOpenGam
       </div>
       <div className="text-center pointer-events-none w-full px-1">
         <div className="font-extrabold text-slate-800 text-[15px] leading-tight tracking-tight drop-shadow-[0_1px_0_rgba(255,255,255,0.85)]">
-          {game.title}
+          {getGameTitle(game.id)}
         </div>
       </div>
     </button>
@@ -101,7 +102,7 @@ const GamesPage: React.FC<GamesPageProps> = ({
   onOpenProfile,
   onOpenNumberGenerator
 }) => {
-  const { gameOrder, setGameOrder } = useAppContext();
+  const { gameOrder, setGameOrder, t, language } = useAppContext();
   const wasDraggingRef = useRef(false);
 
   // Ensure all games exist in the order
@@ -161,7 +162,7 @@ const GamesPage: React.FC<GamesPageProps> = ({
 
   return (
     <div 
-      className="h-full w-full flex flex-col bg-emerald-50 overflow-y-auto pb-20 select-none"
+      className="h-full w-full flex flex-col bg-emerald-50 overflow-y-auto touch-pan-y pb-20 select-none"
     >
       <GlobalHeader 
         onOpenProfile={onOpenProfile}
@@ -172,7 +173,9 @@ const GamesPage: React.FC<GamesPageProps> = ({
 
       <div className="px-6 pt-2">
         <div className="mb-6 text-center">
-          <h1 className="text-3xl font-black tracking-tight text-slate-900">Games</h1>
+          <h1 className="text-3xl font-black tracking-tight text-slate-900">
+            {language === 'tr' ? 'Oyunlar' : language === 'de' ? 'Spiele' : language === 'fr' ? 'Jeux' : language === 'es' ? 'Juegos' : 'Games'}
+          </h1>
         </div>
 
         {/* Global Challenge Button */}
@@ -188,7 +191,7 @@ const GamesPage: React.FC<GamesPageProps> = ({
           <div className="absolute inset-0 bg-gradient-to-t from-red-600/20 via-transparent to-orange-500/10 animate-pulse" />
           <div className="relative h-full px-6 flex items-center justify-center gap-3">
             <span className="text-white font-black text-2xl tracking-widest uppercase drop-shadow-[0_2px_2px_rgba(0,0,0,0.5)]">
-              CHALLENGE
+              {t('games.challenge')}
             </span>
           </div>
         </motion.button>
@@ -207,13 +210,21 @@ const GamesPage: React.FC<GamesPageProps> = ({
           <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-white/20 to-transparent" />
           <div className="relative h-full px-6 flex items-center justify-center gap-3">
             <span className="text-white font-black text-[15px] sm:text-lg tracking-tight sm:tracking-wider uppercase drop-shadow-md whitespace-pre px-2">
-              GENERATE    YOUR    NUMBERS
+              {language === 'tr'
+                ? 'ŞANSLI   SAYILARINI   ÜRET'
+                : language === 'de'
+                ? 'GLÜCKSZAHLEN   GENERIEREN'
+                : language === 'fr'
+                ? 'GÉNÉRER   VOS   NUMÉROS'
+                : language === 'es'
+                ? 'GENERA   TUS   NÚMEROS'
+                : 'GENERATE    YOUR    NUMBERS'}
             </span>
           </div>
         </motion.button>
 
         <div className="text-center mb-4 opacity-50">
-          <p className="text-xs font-bold uppercase tracking-widest text-slate-500">Press and hold to reorder games</p>
+          <p className="text-xs font-bold uppercase tracking-widest text-slate-500">{t('games.dragHint')}</p>
         </div>
 
         <DndContext 

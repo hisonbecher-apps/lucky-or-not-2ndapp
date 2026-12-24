@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Image as ImageIcon, RotateCcw, Sparkles, History, X, ZoomIn, Trophy } from 'lucide-react';
+import { Image as ImageIcon, RotateCcw, Sparkles, History, X, ZoomIn, Trophy, Crown } from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
 import { LuckyImage } from '../types';
 import { useDragToScroll } from '../hooks/useDragToScroll';
@@ -60,6 +60,142 @@ const getProcessedDynamicImages = (): CollectibleLuckyImage[] => {
   });
 };
 
+const LUCKY_IMAGE_TR_LABELS: Record<string, string> = {
+  neg1_Get_by_for_now: 'Şimdilik bununla idare et!',
+  neg2_you_are_broke_today: 'Bugün beş parasızsın!',
+  neg3_you_missed: 'Kaçırdın!',
+  "neg4_What's_that_stink": 'Bu koku da ne?',
+  neg5_where_is_the_money: 'Paralar nerede?',
+  neg6_You_poor_thing: 'Vah zavallı!',
+  neg7_Cool_furniture_But: 'Güzel mobilya, ama...',
+  neg8_A_romantic_retreat: 'Romantik bir kaçamak!',
+  neg9_Lucifer_is_also_an_angel: 'Şeytan da bir melektir!',
+  neg10_Good_night: 'İyi geceler!',
+  neg12_Nothing_will_happen: 'Hiçbir şey olmayacak!',
+  poz1_you_deserve_it: 'Bunu hak ettin!',
+  poz2_you_are_rich_today: 'Bugün zenginsin!',
+  "poz3_That's_a_bullseye": 'Tam on ikiden!',
+  poz4_precious: 'Kıymetli!',
+  poz5_your_pool_is_full: 'Havuzun ağzına kadar dolu!',
+  poz6_Nice_atmosphere: 'Harika atmosfer!',
+  poz7_Heritage_of_Millions: 'Milyonluk miras!',
+  poz8_Nice_necklace: 'Şık kolye!',
+  poz9_Sleep_well_tonight: 'Bu gece mışıl mışıl uyu!',
+  poz10_Luckily_the_water_is_off: 'Neyse ki sular kesik!',
+  "poz11_Who_wouldn't": 'Kim istemez ki?',
+  poz12_This_is_you: 'İşte bu sensin!',
+  poz13_Angels_surround_you: 'Melekler seni koruyor!',
+  poz14_You_won_the_lottery: 'Piyangoyu kazandın!',
+  poz15_A_relaxing_getaway: 'Huzurlu bir tatil kaçamağı!',
+  poz16_A_furry_friend: 'Tüylü bir dost!',
+  poz17_Romantic_dinner: 'Romantik akşam yemeği!',
+  poz18_To_each_their_own: 'Herkesin zevki kendine!',
+  "poz19_Let's_toast_to_tranquility": 'Huzura kadeh kaldıralım!',
+  poz20_Money_follows_you: 'Para peşini bırakmıyor!',
+};
+
+const LUCKY_IMAGE_DE_LABELS: Record<string, string> = {
+  neg1_Get_by_for_now: 'Komm erst mal so klar!',
+  neg2_you_are_broke_today: 'Heute bist du pleite!',
+  neg3_you_missed: 'Knapp daneben!',
+  "neg4_What's_that_stink": 'Was stinkt hier so?',
+  neg5_where_is_the_money: 'Wo ist das Geld?',
+  neg6_You_poor_thing: 'Du Armer!',
+  neg7_Cool_furniture_But: 'Coole Möbel, aber...',
+  neg8_A_romantic_retreat: 'Ein romantischer Ausflug!',
+  neg9_Lucifer_is_also_an_angel: 'Auch Luzifer ist ein Engel!',
+  neg10_Good_night: 'Gute Nacht!',
+  neg12_Nothing_will_happen: 'Es wird nichts passieren!',
+  poz1_you_deserve_it: 'Das hast du dir verdient!',
+  poz2_you_are_rich_today: 'Heute bist du reich!',
+  "poz3_That's_a_bullseye": 'Volltreffer!',
+  poz4_precious: 'Kostbar!',
+  poz5_your_pool_is_full: 'Dein Pool ist randvoll!',
+  poz6_Nice_atmosphere: 'Tolle Atmosphäre!',
+  poz7_Heritage_of_Millions: 'Millionenerbe!',
+  poz8_Nice_necklace: 'Schicke Halskette!',
+  poz9_Sleep_well_tonight: 'Schlaf heute Nacht gut!',
+  poz10_Luckily_the_water_is_off: 'Zum Glück ist das Wasser abgestellt!',
+  "poz11_Who_wouldn't": 'Wer würde das nicht wollen?',
+  poz12_This_is_you: 'Das bist genau du!',
+  poz13_Angels_surround_you: 'Engel beschützen dich!',
+  poz14_You_won_the_lottery: 'Du hast im Lotto gewonnen!',
+  poz15_A_relaxing_getaway: 'Ein entspannter Kurzurlaub!',
+  poz16_A_furry_friend: 'Ein flauschiger Freund!',
+  poz17_Romantic_dinner: 'Romantisches Abendessen!',
+  poz18_To_each_their_own: 'Jedem das Seine!',
+  "poz19_Let's_toast_to_tranquility": 'Ein Prost auf die Ruhe!',
+  poz20_Money_follows_you: 'Das Geld folgt dir!',
+};
+
+const LUCKY_IMAGE_FR_LABELS: Record<string, string> = {
+  neg1_Get_by_for_now: 'Débrouille-toi pour l’instant !',
+  neg2_you_are_broke_today: 'Tu es fauché aujourd’hui !',
+  neg3_you_missed: 'Raté !',
+  "neg4_What's_that_stink": 'Quelle est cette odeur ?',
+  neg5_where_is_the_money: 'Où est passé l’argent ?',
+  neg6_You_poor_thing: 'Pauvre de toi !',
+  neg7_Cool_furniture_But: 'Jolis meubles, mais...',
+  neg8_A_romantic_retreat: 'Une escapade romantique !',
+  neg9_Lucifer_is_also_an_angel: 'Lucifer aussi est un ange !',
+  neg10_Good_night: 'Bonne nuit !',
+  neg12_Nothing_will_happen: 'Il ne se passera rien !',
+  poz1_you_deserve_it: 'Tu le mérites bien !',
+  poz2_you_are_rich_today: 'Tu es riche aujourd’hui !',
+  "poz3_That's_a_bullseye": 'En plein dans le mille !',
+  poz4_precious: 'Précieux !',
+  poz5_your_pool_is_full: 'Ta piscine est pleine à ras bord !',
+  poz6_Nice_atmosphere: 'Superbe ambiance !',
+  poz7_Heritage_of_Millions: 'Héritage de millions !',
+  poz8_Nice_necklace: 'Joli collier !',
+  poz9_Sleep_well_tonight: 'Dors bien ce soir !',
+  poz10_Luckily_the_water_is_off: 'Heureusement que l’eau est coupée !',
+  "poz11_Who_wouldn't": 'Qui n’en voudrait pas ?',
+  poz12_This_is_you: 'C’est tout à fait toi !',
+  poz13_Angels_surround_you: 'Les anges veillent sur toi !',
+  poz14_You_won_the_lottery: 'Tu as gagné à la loterie !',
+  poz15_A_relaxing_getaway: 'Une escapade reposante !',
+  poz16_A_furry_friend: 'Un ami à fourrure !',
+  poz17_Romantic_dinner: 'Dîner romantique !',
+  poz18_To_each_their_own: 'À chacun son style !',
+  "poz19_Let's_toast_to_tranquility": 'Trinquons à la sérénité !',
+  poz20_Money_follows_you: 'L’argent te suit partout !',
+};
+
+const LUCKY_IMAGE_ES_LABELS: Record<string, string> = {
+  neg1_Get_by_for_now: '¡Arréglatelas por ahora!',
+  neg2_you_are_broke_today: '¡Hoy estás sin dinero!',
+  neg3_you_missed: '¡Fallaste!',
+  "neg4_What's_that_stink": '¿Qué es ese olor?',
+  neg5_where_is_the_money: '¿Dónde está el dinero?',
+  neg6_You_poor_thing: '¡Pobrecito!',
+  neg7_Cool_furniture_But: 'Muebles geniales, pero...',
+  neg8_A_romantic_retreat: '¡Una escapada romántica!',
+  neg9_Lucifer_is_also_an_angel: '¡Lucifer también es un ángel!',
+  neg10_Good_night: '¡Buenas noches!',
+  neg12_Nothing_will_happen: '¡No pasará nada!',
+  poz1_you_deserve_it: '¡Te lo mereces!',
+  poz2_you_are_rich_today: '¡Hoy eres rico!',
+  "poz3_That's_a_bullseye": '¡Justo en el blanco!',
+  poz4_precious: '¡Precioso!',
+  poz5_your_pool_is_full: '¡Tu piscina está llena!',
+  poz6_Nice_atmosphere: '¡Gran ambiente!',
+  poz7_Heritage_of_Millions: '¡Herencia millonaria!',
+  poz8_Nice_necklace: '¡Lindo collar!',
+  poz9_Sleep_well_tonight: '¡Duerme bien esta noche!',
+  poz10_Luckily_the_water_is_off: '¡Por suerte cortaron el agua!',
+  "poz11_Who_wouldn't": '¿Quién no querría?',
+  poz12_This_is_you: '¡Este eres tú!',
+  poz13_Angels_surround_you: '¡Los ángeles te rodean!',
+  poz14_You_won_the_lottery: '¡Ganaste la lotería!',
+  poz15_A_relaxing_getaway: '¡Un descanso relajante!',
+  poz16_A_furry_friend: '¡Un amigo peludo!',
+  poz17_Romantic_dinner: '¡Cena romántica!',
+  poz18_To_each_their_own: '¡Cada quien con su gusto!',
+  "poz19_Let's_toast_to_tranquility": '¡Brindemos por la tranquilidad!',
+  poz20_Money_follows_you: '¡El dinero te persigue!',
+};
+
 const ALL_IMAGES = getProcessedDynamicImages();
 
 import ShareResult from './ShareResult';
@@ -106,7 +242,17 @@ const REVEAL_STATUS_TEXTS = [
 ];
 
 const LuckyImageGame: React.FC<LuckyImageGameProps> = ({ onUseCredit, onShowAd }) => {
-  const { selectedLuckyImageIndex, lastLuckyImageUpdate, setLuckyImageIndex, luckyImageHistory, luckyImageHistoryDates, recordGameResult, getDailyPlays, incrementDailyPlays, playClick, playWin, stopAllGameSounds } = useAppContext();
+  const { selectedLuckyImageIndex, lastLuckyImageUpdate, setLuckyImageIndex, luckyImageHistory, luckyImageHistoryDates, recordGameResult, getDailyPlays, incrementDailyPlays, playClick, playWin, stopAllGameSounds, isPremiumActive, setPremiumModalOpen, t, language } = useAppContext();
+  const getImgLabel = (img: CollectibleLuckyImage) =>
+    language === 'tr'
+      ? (LUCKY_IMAGE_TR_LABELS[img.id] || img.label)
+      : language === 'de'
+      ? (LUCKY_IMAGE_DE_LABELS[img.id] || img.label)
+      : language === 'fr'
+      ? (LUCKY_IMAGE_FR_LABELS[img.id] || img.label)
+      : language === 'es'
+      ? (LUCKY_IMAGE_ES_LABELS[img.id] || img.label)
+      : img.label;
   const scrollRef = useDragToScroll();
   const [selectedImage, setSelectedImage] = useState<CollectibleLuckyImage | null>(null);
   const [pendingImage, setPendingImage] = useState<CollectibleLuckyImage | null>(null);
@@ -115,8 +261,10 @@ const LuckyImageGame: React.FC<LuckyImageGameProps> = ({ onUseCredit, onShowAd }
   const [revealPhase, setRevealPhase] = useState<0 | 1 | 2>(0);
   const [isFlipping, setIsFlipping] = useState(false);
   const [isNewDiscovery, setIsNewDiscovery] = useState(false);
+  const [hasAdEntry, setHasAdEntry] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [showCollection, setShowCollection] = useState(false);
+  const [fullscreenCollectionItem, setFullscreenCollectionItem] = useState<{ url: string; label: string } | null>(null);
   const [showAdPrompt, setShowAdPrompt] = useState(false);
   const [isAdLoading, setIsAdLoading] = useState(false);
   const [zoomedImage, setZoomedImage] = useState<{ url: string; label: string } | null>(null);
@@ -167,6 +315,7 @@ const LuckyImageGame: React.FC<LuckyImageGameProps> = ({ onUseCredit, onShowAd }
   const phase1TimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const phase2TimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const flipTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const lastPickedIndexRef = useRef<number | null>(selectedLuckyImageIndex);
 
   const clearRevealTimers = () => {
     if (timeoutRef.current) clearTimeout(timeoutRef.current);
@@ -198,18 +347,22 @@ const LuckyImageGame: React.FC<LuckyImageGameProps> = ({ onUseCredit, onShowAd }
   }, [selectedLuckyImageIndex, lastLuckyImageUpdate]);
 
   const handleReveal = () => {
-    if (!onUseCredit()) {
+    if (hasAdEntry) {
+      setHasAdEntry(false);
+    } else if (!onUseCredit()) {
       onShowAd();
       return;
     }
 
-    // Pick the next image upfront so the 3D card flip reveals the real photo seamlessly
+    // Pick the next image upfront (never repeat the previous image back-to-back)
+    const prevIndex = lastPickedIndexRef.current ?? selectedLuckyImageIndex;
     const allIndices = Array.from({ length: ALL_IMAGES.length }, (_, i) => i);
-    const availableIndices = allIndices.filter(index => !(luckyImageHistory || []).includes(index));
+    const availableIndices = allIndices.filter(index => !(luckyImageHistory || []).includes(index) && index !== prevIndex);
     const pool = availableIndices.length > 0
       ? availableIndices
-      : (allIndices.length > 1 ? allIndices.filter(i => i !== selectedLuckyImageIndex) : allIndices);
+      : (allIndices.length > 1 ? allIndices.filter(i => i !== prevIndex) : allIndices);
     const randomIndex = pool[Math.floor(Math.random() * pool.length)];
+    lastPickedIndexRef.current = randomIndex;
     const img = ALL_IMAGES[randomIndex];
 
     // Alternate between Clean 3D Flip ('flip') and Magic Glow Burst ('magic')
@@ -284,7 +437,7 @@ const LuckyImageGame: React.FC<LuckyImageGameProps> = ({ onUseCredit, onShowAd }
     stopAllGameSounds();
     resetConfetti();
     const plays = getDailyPlays('lucky-image');
-    if (plays >= 1) {
+    if (!isPremiumActive && plays >= 1) {
       setShowAdPrompt(true);
     } else {
       setIsNewDiscovery(false);
@@ -301,7 +454,8 @@ const LuckyImageGame: React.FC<LuckyImageGameProps> = ({ onUseCredit, onShowAd }
     if (reward) {
       setShowAdPrompt(false);
       setIsNewDiscovery(false);
-      setSelectedImage(null); // Allow another play
+      setHasAdEntry(true);
+      setSelectedImage(null); // 1 ad = 1 extra play
     }
   };
 
@@ -324,7 +478,7 @@ const LuckyImageGame: React.FC<LuckyImageGameProps> = ({ onUseCredit, onShowAd }
               className="mb-6 inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-amber-50 border border-amber-200 text-amber-700 font-black text-xs uppercase tracking-wider hover:bg-amber-100 active:scale-95 transition-all"
             >
               <Trophy size={13} />
-              Collection: {collected.length} / {ALL_IMAGES.length}
+              {t('luckyImage.collection', { count: collected.length, total: ALL_IMAGES.length })}
             </button>
 
             <div className="w-48 h-48 bg-slate-50 rounded-[2.5rem] border-4 border-dashed border-slate-200 flex items-center justify-center mb-8">
@@ -335,9 +489,9 @@ const LuckyImageGame: React.FC<LuckyImageGameProps> = ({ onUseCredit, onShowAd }
               className="px-12 py-5 bg-emerald-500 text-white rounded-3xl font-black text-xl shadow-xl shadow-emerald-100 hover:bg-emerald-600 transition-all active:scale-95 flex items-center gap-3"
             >
               <Sparkles fill="currentColor" />
-              SEE YOUR IMAGE
+              {t('luckyImage.seeImage')}
             </button>
-            <p className="mt-4 text-slate-400 font-bold text-xs uppercase tracking-widest">Costs 1 Credit</p>
+            <p className="mt-4 text-slate-400 font-bold text-xs uppercase tracking-widest">{t('common.costs1Credit')}</p>
             
             {luckyImageHistory && luckyImageHistory.length > 0 && (
               <button
@@ -345,7 +499,7 @@ const LuckyImageGame: React.FC<LuckyImageGameProps> = ({ onUseCredit, onShowAd }
                 className="mt-8 flex items-center gap-2 text-slate-400 hover:text-slate-600 font-bold text-sm transition-colors"
               >
                 <History size={16} />
-                View History
+                {t('luckyImage.viewHistory')}
               </button>
             )}
           </motion.div>
@@ -488,47 +642,51 @@ const LuckyImageGame: React.FC<LuckyImageGameProps> = ({ onUseCredit, onShowAd }
                 </motion.div>
               </div>
             ) : (
-              /* Option 4: Mysterious Cosmic Energy & Flash Burst */
+              /* Option 4: Mysterious Cosmic Energy & Flash Burst (GPU-friendly, zero blur flicker) */
               <div className="relative w-72 h-72 mb-8 flex items-center justify-center">
-                {/* Deep mysterious portal backdrop */}
+                {/* Deep mysterious portal backdrop (soft radial gradient without heavy CSS blur) */}
                 <motion.div
                   animate={{
-                    scale: revealPhase === 0 ? [0.85, 1.05] : revealPhase === 1 ? [1.05, 1.22] : [1.22, 1.45],
-                    opacity: revealPhase === 0 ? [0.25, 0.55] : revealPhase === 1 ? [0.55, 0.88] : [0.9, 1],
+                    scale: revealPhase === 0 ? [0.88, 1.04] : revealPhase === 1 ? [1.04, 1.18] : [1.18, 1.35],
+                    opacity: revealPhase === 0 ? [0.35, 0.65] : revealPhase === 1 ? [0.65, 0.9] : [0.9, 1],
                   }}
                   transition={{ duration: 0.95, ease: 'easeInOut' }}
-                  className="absolute -inset-4 rounded-full bg-[radial-gradient(circle,rgba(251,191,36,0.45)_0%,rgba(16,185,129,0.4)_38%,rgba(139,92,246,0.32)_68%,transparent_100%)] blur-2xl"
+                  className="absolute -inset-6 rounded-full pointer-events-none"
+                  style={{
+                    background:
+                      'radial-gradient(circle, rgba(251,191,36,0.42) 0%, rgba(16,185,129,0.34) 36%, rgba(139,92,246,0.22) 60%, transparent 74%)',
+                  }}
                 />
 
-                {/* Spinning golden light rays */}
+                {/* Spinning golden light rays (no blur filter) */}
                 <motion.div
-                  animate={{ rotate: 360, opacity: revealPhase === 0 ? 0.25 : 0.7, scale: revealPhase === 2 ? 1.3 : 1 }}
+                  animate={{ rotate: 360, opacity: revealPhase === 0 ? 0.28 : 0.68, scale: revealPhase === 2 ? 1.25 : 1 }}
                   transition={{ rotate: { duration: 6, repeat: Infinity, ease: 'linear' }, duration: 0.7 }}
-                  className="absolute w-72 h-72 rounded-full bg-[conic-gradient(from_0deg,transparent_0deg,rgba(251,191,36,0.28)_25deg,transparent_50deg,rgba(16,185,129,0.25)_95deg,transparent_125deg,rgba(251,191,36,0.28)_180deg,transparent_215deg,rgba(168,85,247,0.25)_265deg,transparent_305deg)] blur-md pointer-events-none"
+                  className="absolute w-72 h-72 rounded-full bg-[conic-gradient(from_0deg,transparent_0deg,rgba(251,191,36,0.24)_25deg,transparent_50deg,rgba(16,185,129,0.22)_95deg,transparent_125deg,rgba(251,191,36,0.24)_180deg,transparent_215deg,rgba(168,85,247,0.22)_265deg,transparent_305deg)] pointer-events-none"
                 />
 
                 {/* Outer rotating arcane ring */}
                 <motion.div
-                  animate={{ rotate: 360, scale: revealPhase === 1 ? [1, 0.92, 1.05] : 1 }}
+                  animate={{ rotate: 360, scale: revealPhase === 1 ? [1, 0.94, 1.04] : 1 }}
                   transition={{ rotate: { duration: 4.5, repeat: Infinity, ease: 'linear' }, duration: 0.9 }}
                   className="absolute w-64 h-64 rounded-full border-2 border-dashed border-emerald-400/75"
                 />
 
                 {/* Middle counter-rotating gold ring */}
                 <motion.div
-                  animate={{ rotate: -360, scale: revealPhase === 1 ? [0.96, 1.08, 0.96] : 1 }}
+                  animate={{ rotate: -360, scale: revealPhase === 1 ? [0.96, 1.06, 0.96] : 1 }}
                   transition={{ rotate: { duration: 3.2, repeat: Infinity, ease: 'linear' }, duration: 0.8, repeat: Infinity }}
-                  className="absolute w-48 h-48 rounded-full border-2 border-amber-300/85 shadow-[0_0_28px_rgba(251,191,36,0.45)]"
+                  className="absolute w-48 h-48 rounded-full border-2 border-amber-300/85"
                 />
 
                 {/* Inner fast mystic violet/teal ring */}
                 <motion.div
-                  animate={{ rotate: 360, scale: revealPhase === 2 ? 1.35 : [0.92, 1.06, 0.92] }}
+                  animate={{ rotate: 360, scale: revealPhase === 2 ? 1.3 : [0.92, 1.06, 0.92] }}
                   transition={{ rotate: { duration: 1.8, repeat: Infinity, ease: 'linear' }, duration: 0.7, repeat: Infinity }}
                   className="absolute w-32 h-32 rounded-full border-2 border-dotted border-violet-300/90"
                 />
 
-                {/* 12 converging starlight orbs across 2 waves */}
+                {/* 12 converging starlight orbs across 2 waves (no per-particle box-shadow) */}
                 {MAGIC_PARTICLES.map((p, idx) => {
                   const rad = (p.angle * Math.PI) / 180;
                   const startX = Math.cos(rad) * p.distance;
@@ -542,7 +700,7 @@ const LuckyImageGame: React.FC<LuckyImageGameProps> = ({ onUseCredit, onShowAd }
                       animate={{
                         x: [startX, midX, 0],
                         y: [startY, midY, 0],
-                        scale: [0.4, 1.3, 0.15],
+                        scale: [0.4, 1.25, 0.15],
                         opacity: [0, 1, 0],
                       }}
                       transition={{
@@ -552,7 +710,7 @@ const LuckyImageGame: React.FC<LuckyImageGameProps> = ({ onUseCredit, onShowAd }
                         repeatDelay: 0.1,
                         ease: 'easeIn',
                       }}
-                      className={`absolute ${p.size} rounded-full ${p.color} shadow-[0_0_14px_rgba(251,191,36,0.9)]`}
+                      className={`absolute ${p.size} rounded-full ${p.color}`}
                     />
                   );
                 })}
@@ -560,8 +718,8 @@ const LuckyImageGame: React.FC<LuckyImageGameProps> = ({ onUseCredit, onShowAd }
                 {/* Expanding shockwave ring in phase 2 */}
                 {revealPhase >= 1 && (
                   <motion.div
-                    initial={{ scale: 0.4, opacity: 0.9 }}
-                    animate={{ scale: 1.65, opacity: 0 }}
+                    initial={{ scale: 0.4, opacity: 0.85 }}
+                    animate={{ scale: 1.55, opacity: 0 }}
                     transition={{ duration: 0.95, repeat: Infinity, ease: 'easeOut' }}
                     className="absolute w-40 h-40 rounded-full border-2 border-amber-200/80 pointer-events-none"
                   />
@@ -571,27 +729,30 @@ const LuckyImageGame: React.FC<LuckyImageGameProps> = ({ onUseCredit, onShowAd }
                 <motion.div
                   animate={
                     revealPhase === 0
-                      ? { scale: [0.85, 1.08, 0.95] }
+                      ? { scale: [0.88, 1.06, 0.95] }
                       : revealPhase === 1
-                      ? { scale: [0.95, 1.25, 0.92, 1.3], rotate: [0, 10, -10, 0] }
-                      : { scale: [1.1, 0.85, 1.75] }
+                      ? { scale: [0.95, 1.2, 0.94, 1.24] }
+                      : { scale: [1.08, 0.9, 1.55] }
                   }
                   transition={{ duration: 0.9, ease: 'easeInOut' }}
-                  className="relative z-10 w-24 h-24 rounded-full bg-gradient-to-br from-indigo-600 via-emerald-500 to-amber-300 flex items-center justify-center shadow-[0_0_48px_rgba(251,191,36,0.75)] border-2 border-white/60"
+                  className="relative z-10 w-24 h-24 rounded-full bg-gradient-to-br from-indigo-600 via-emerald-500 to-amber-300 flex items-center justify-center shadow-xl border-2 border-white/60"
                 >
-                  <Sparkles className="text-white drop-shadow-[0_0_10px_rgba(255,255,255,0.9)]" size={40} />
+                  <Sparkles className="text-white" size={40} />
                 </motion.div>
 
-                {/* Brilliant final flash right before photo appears */}
+                {/* Brilliant final flash right before photo appears (soft radial gradient, no blur filter) */}
                 <motion.div
                   initial={{ scale: 0.2, opacity: 0 }}
                   animate={
                     revealPhase === 2
-                      ? { scale: [0.3, 1.55], opacity: [0, 0.98] }
+                      ? { scale: [0.3, 1.45], opacity: [0, 0.92] }
                       : { scale: 0.2, opacity: 0 }
                   }
                   transition={{ duration: 0.75, ease: 'easeOut' }}
-                  className="absolute inset-0 rounded-[3rem] bg-[radial-gradient(circle,#ffffff_20%,#fef08a_60%,transparent_100%)] blur-xl pointer-events-none z-20"
+                  className="absolute inset-0 rounded-full pointer-events-none z-20"
+                  style={{
+                    background: 'radial-gradient(circle, #ffffff 15%, rgba(254,240,138,0.7) 48%, transparent 72%)',
+                  }}
                 />
               </div>
             )}
@@ -605,7 +766,7 @@ const LuckyImageGame: React.FC<LuckyImageGameProps> = ({ onUseCredit, onShowAd }
                 transition={{ duration: 0.25 }}
                 className="text-lg font-black text-slate-800 tracking-[0.2em] uppercase text-center"
               >
-                {REVEAL_STATUS_TEXTS[revealPhase]}
+                {revealPhase === 0 ? t('luckyImage.phase0') : revealPhase === 1 ? t('luckyImage.phase1') : t('luckyImage.phase2')}
               </motion.p>
             </AnimatePresence>
           </motion.div>
@@ -629,11 +790,11 @@ const LuckyImageGame: React.FC<LuckyImageGameProps> = ({ onUseCredit, onShowAd }
               className="mb-5 inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-amber-50 border border-amber-200 text-amber-700 font-black text-xs uppercase tracking-wider hover:bg-amber-100 active:scale-95 transition-all"
             >
               <Trophy size={13} />
-              Collection: {collected.length} / {ALL_IMAGES.length}
+              {t('luckyImage.collection', { count: collected.length, total: ALL_IMAGES.length })}
             </button>
             <button
               type="button"
-              onClick={() => setZoomedImage({ url: selectedImage.url, label: selectedImage.label })}
+              onClick={() => setZoomedImage({ url: selectedImage.url, label: getImgLabel(selectedImage) })}
               className="relative group cursor-zoom-in active:scale-[0.98] transition-transform"
               aria-label="Zoom image"
             >
@@ -644,7 +805,7 @@ const LuckyImageGame: React.FC<LuckyImageGameProps> = ({ onUseCredit, onShowAd }
               }`} />
               <img
                 src={selectedImage.url}
-                alt={selectedImage.label}
+                alt={getImgLabel(selectedImage)}
                 referrerPolicy="no-referrer"
                 className="w-72 h-72 object-cover rounded-[3rem] shadow-2xl relative z-10 border-4 border-white"
               />
@@ -654,7 +815,7 @@ const LuckyImageGame: React.FC<LuckyImageGameProps> = ({ onUseCredit, onShowAd }
                   animate={{ scale: 1, rotate: -8 }}
                   className="absolute top-3 right-3 z-20 px-3 py-1 rounded-full bg-amber-400 text-amber-950 font-black text-[10px] uppercase tracking-widest shadow-md"
                 >
-                  NEW!
+                  {t('common.new')}
                 </motion.div>
               )}
               <div className="absolute bottom-3 right-3 z-20 p-2 rounded-full bg-slate-900/55 text-white backdrop-blur-sm border border-white/25 shadow-md group-hover:scale-110 transition-transform">
@@ -668,9 +829,9 @@ const LuckyImageGame: React.FC<LuckyImageGameProps> = ({ onUseCredit, onShowAd }
                 selectedImage.type === 'lucky' ? 'text-emerald-600' : 
                 selectedImage.type === 'poor' ? 'text-slate-600' : 'text-red-600'
               }`}>
-                {selectedImage.label}
+                {getImgLabel(selectedImage)}
               </h3>
-              <p className="text-slate-400 font-bold text-xs uppercase tracking-widest">Your Destiny for Today</p>
+              <p className="text-slate-400 font-bold text-xs uppercase tracking-widest">{t('luckyImage.yourDestiny')}</p>
             </div>
 
             <div className="flex flex-col items-center gap-4 mt-8">
@@ -679,7 +840,7 @@ const LuckyImageGame: React.FC<LuckyImageGameProps> = ({ onUseCredit, onShowAd }
                 className="flex items-center gap-2 px-8 py-3 bg-slate-100 text-slate-600 rounded-full font-bold hover:bg-slate-200 transition-colors"
               >
                 <RotateCcw size={18} />
-                Try Again
+                {t('common.tryAgain')}
               </button>
 
               <div className="w-full max-w-[200px]">
@@ -692,7 +853,7 @@ const LuckyImageGame: React.FC<LuckyImageGameProps> = ({ onUseCredit, onShowAd }
                   className="flex items-center gap-2 text-slate-400 hover:text-slate-600 font-bold text-sm transition-colors"
                 >
                   <History size={16} />
-                  View History
+                  {t('luckyImage.viewHistory')}
                 </button>
               )}
             </div>
@@ -721,7 +882,7 @@ const LuckyImageGame: React.FC<LuckyImageGameProps> = ({ onUseCredit, onShowAd }
                 <div className="flex items-center gap-2">
                   <Trophy size={18} className="text-amber-500" />
                   <h3 className="font-black text-slate-800 uppercase tracking-wider text-sm">
-                    Image Collection ({collected.length}/{ALL_IMAGES.length})
+                    {t('luckyImage.collectionTitle', { count: collected.length, total: ALL_IMAGES.length })}
                   </h3>
                 </div>
                 <button
@@ -743,7 +904,7 @@ const LuckyImageGame: React.FC<LuckyImageGameProps> = ({ onUseCredit, onShowAd }
                       onClick={() => {
                         if (unlocked) {
                           playClick();
-                          setZoomedImage({ url: item.url, label: item.label });
+                          setFullscreenCollectionItem({ url: item.url, label: getImgLabel(item) });
                         }
                       }}
                       className={`p-2 rounded-2xl border flex flex-col items-center justify-center text-center gap-1.5 transition-transform ${
@@ -758,7 +919,7 @@ const LuckyImageGame: React.FC<LuckyImageGameProps> = ({ onUseCredit, onShowAd }
                         {unlocked ? (
                           <img
                             src={item.url}
-                            alt={item.label}
+                            alt={getImgLabel(item)}
                             referrerPolicy="no-referrer"
                             className="w-full h-full object-cover"
                           />
@@ -767,12 +928,46 @@ const LuckyImageGame: React.FC<LuckyImageGameProps> = ({ onUseCredit, onShowAd }
                         )}
                       </div>
                       <span className="text-[10px] font-bold text-slate-700 leading-tight line-clamp-2 w-full">
-                        {unlocked ? item.label : 'Locked'}
+                        {unlocked ? getImgLabel(item) : t('common.locked')}
                       </span>
                     </button>
                   );
                 })}
               </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Tap-to-Fullscreen Collection Lightbox (Phone-screen frame, tap anywhere to return) */}
+      <AnimatePresence>
+        {fullscreenCollectionItem && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => {
+              playClick();
+              setFullscreenCollectionItem(null);
+            }}
+            className="fixed inset-0 z-[260] bg-black/75 backdrop-blur-sm flex items-center justify-center sm:p-4 cursor-zoom-out"
+          >
+            <motion.div
+              initial={{ scale: 0.92, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.94, opacity: 0 }}
+              transition={{ type: 'spring', stiffness: 300, damping: 24 }}
+              className="relative w-full max-w-md h-full sm:h-[94vh] sm:rounded-[2.4rem] overflow-hidden bg-slate-950/95 shadow-2xl sm:border sm:border-white/15 flex flex-col items-center justify-center p-6 text-center"
+            >
+              <img
+                src={fullscreenCollectionItem.url}
+                alt={fullscreenCollectionItem.label}
+                referrerPolicy="no-referrer"
+                className="w-full max-w-[340px] max-h-[72vh] rounded-[2rem] object-contain shadow-2xl border-4 border-white/25 mb-4"
+              />
+              <h3 className="text-xl font-black text-white tracking-tight px-2">
+                {fullscreenCollectionItem.label}
+              </h3>
             </motion.div>
           </motion.div>
         )}
@@ -799,7 +994,7 @@ const LuckyImageGame: React.FC<LuckyImageGameProps> = ({ onUseCredit, onShowAd }
               <div className="flex items-center justify-between mb-6 sticky top-0 bg-white z-10 pb-2 border-b border-slate-100">
                 <h3 className="text-xl font-black text-slate-900 flex items-center gap-2">
                   <History size={20} className="text-slate-400" />
-                  Your Destiny History
+                  {t('luckyImage.historyTitle')}
                 </h3>
                 <button 
                   onClick={() => setShowHistory(false)}
@@ -818,13 +1013,13 @@ const LuckyImageGame: React.FC<LuckyImageGameProps> = ({ onUseCredit, onShowAd }
                     <div key={i} className="flex items-center gap-4 p-3 rounded-2xl bg-slate-50 border border-slate-100">
                       <button
                         type="button"
-                        onClick={() => setZoomedImage({ url: img.url, label: img.label })}
+                        onClick={() => setZoomedImage({ url: img.url, label: getImgLabel(img) })}
                         className="relative w-16 h-16 shrink-0 cursor-zoom-in active:scale-95 transition-transform"
-                        aria-label={`Zoom ${img.label}`}
+                        aria-label={`Zoom ${getImgLabel(img)}`}
                       >
                         <img 
                           src={img.url} 
-                          alt={img.label} 
+                          alt={getImgLabel(img)} 
                           className="w-full h-full object-cover rounded-xl shadow-sm"
                           referrerPolicy="no-referrer"
                         />
@@ -835,7 +1030,7 @@ const LuckyImageGame: React.FC<LuckyImageGameProps> = ({ onUseCredit, onShowAd }
                           img.type === 'lucky' ? 'text-emerald-600' : 
                           img.type === 'poor' ? 'text-slate-600' : 'text-red-600'
                         }`}>
-                          {img.label}
+                          {getImgLabel(img)}
                         </div>
                         <div className="text-xs text-slate-400 font-medium uppercase tracking-wider mt-1">
                           {luckyImageHistoryDates?.[i]
@@ -878,9 +1073,9 @@ const LuckyImageGame: React.FC<LuckyImageGameProps> = ({ onUseCredit, onShowAd }
                 <div className="w-16 h-16 bg-blue-100 rounded-2xl flex items-center justify-center mx-auto mb-4 text-blue-500">
                   <ImageIcon size={32} />
                 </div>
-                <h3 className="text-xl font-black text-slate-800 mb-2">Daily Limit Reached</h3>
+                <h3 className="text-xl font-black text-slate-800 mb-2">{t('luckyImage.limitTitle')}</h3>
                 <p className="text-slate-500 font-medium text-sm">
-                  1 daily play allowed. Watch an ad to replay?
+                  {t('luckyImage.limitDesc')}
                 </p>
               </div>
               
@@ -890,14 +1085,26 @@ const LuckyImageGame: React.FC<LuckyImageGameProps> = ({ onUseCredit, onShowAd }
                   disabled={isAdLoading}
                   className="w-full py-4 bg-blue-500 text-white rounded-2xl font-bold flex items-center justify-center gap-2 shadow-lg shadow-blue-500/30 active:scale-95 transition-transform disabled:opacity-50"
                 >
-                  {isAdLoading ? 'Loading...' : 'Watch Ad to Replay'}
+                  {isAdLoading ? t('common.loading') : t('luckyImage.watch1Ad')}
+                </button>
+                <button
+                  onClick={() => {
+                    playClick();
+                    setShowAdPrompt(false);
+                    setPremiumModalOpen(true);
+                  }}
+                  disabled={isAdLoading}
+                  className="w-full py-3.5 bg-gradient-to-r from-amber-400 to-yellow-400 text-amber-950 rounded-2xl font-black text-sm flex items-center justify-center gap-2 shadow-md active:scale-95 transition-transform"
+                >
+                  <Crown size={16} />
+                  {t('luckyImage.goVip')}
                 </button>
                 <button
                   onClick={() => setShowAdPrompt(false)}
                   disabled={isAdLoading}
-                  className="w-full py-4 bg-slate-100 text-slate-600 rounded-2xl font-bold flex items-center justify-center gap-2 active:scale-95 transition-transform"
+                  className="w-full py-3.5 bg-slate-100 text-slate-600 rounded-2xl font-bold flex items-center justify-center gap-2 active:scale-95 transition-transform"
                 >
-                  Main Menu
+                  {t('common.cancel')}
                 </button>
               </div>
             </motion.div>

@@ -17,7 +17,7 @@ interface ChallengeModalProps {
 const SUPPORTED_GAMES: GameId[] = ['rps', 'short-straw', 'spin-bottle', 'wheel-of-fortune', 'coin-flip', 'bride-bouquet'];
 
 const ChallengeModal: React.FC<ChallengeModalProps> = ({ isOpen, onClose, onChallenge }) => {
-  const { playClick, user, friends, showToast } = useAppContext();
+  const { playClick, user, friends, showToast, t, getGameTitle } = useAppContext();
   const { socket, fetchOnlineUsers, setWaitingForOpponent, setWaitingOpponentName } = useSocket();
   
   const [selectedGame, setSelectedGame] = useState<GameId>('rps');
@@ -246,7 +246,7 @@ const ChallengeModal: React.FC<ChallengeModalProps> = ({ isOpen, onClose, onChal
                 <div className="w-12 h-12 bg-red-500 rounded-xl flex items-center justify-center mx-auto mb-2 shadow-lg shadow-red-500/20">
                   <Swords fill="white" className="text-white" size={24} />
                 </div>
-                <h3 className="text-xl font-black text-white uppercase tracking-[0.2em] drop-shadow-lg">Challenge</h3>
+                <h3 className="text-xl font-black text-white uppercase tracking-[0.2em] drop-shadow-lg">{t('challenge.title')}</h3>
               </div>
             </div>
 
@@ -256,7 +256,7 @@ const ChallengeModal: React.FC<ChallengeModalProps> = ({ isOpen, onClose, onChal
               className="p-6 overflow-y-auto slim-scrollbar select-none flex-1"
             >
               <section>
-                <h4 className="font-black text-slate-400 uppercase tracking-wider text-xs mb-3 text-center">Select Game</h4>
+                <h4 className="font-black text-slate-400 uppercase tracking-wider text-xs mb-3 text-center">{t('challenge.selectGame')}</h4>
                 <div className="grid grid-cols-3 gap-2">
                   {supportedGameDetails.map((game) => (
                     <button
@@ -270,12 +270,12 @@ const ChallengeModal: React.FC<ChallengeModalProps> = ({ isOpen, onClose, onChal
                     >
                       <div className={`w-11 h-11 ${game.color} rounded-xl flex items-center justify-center text-xl shadow-inner overflow-hidden p-1`}>
                         {game.image ? (
-                          <img src={game.image} alt={game.title} className={`w-full h-full ${game.id === 'bride-bouquet' ? 'object-cover rounded-lg' : 'object-contain'}`} />
+                          <img src={game.image} alt={getGameTitle(game.id)} className={`w-full h-full ${game.id === 'bride-bouquet' ? 'object-cover rounded-lg' : 'object-contain'}`} />
                         ) : (
                           game.icon
                         )}
                       </div>
-                      <span className="text-xs font-bold text-slate-700 text-center">{game.title}</span>
+                      <span className="text-xs font-bold text-slate-700 text-center">{getGameTitle(game.id)}</span>
                     </button>
                   ))}
                 </div>
@@ -289,14 +289,14 @@ const ChallengeModal: React.FC<ChallengeModalProps> = ({ isOpen, onClose, onChal
                 className="flex-1 py-4 bg-emerald-500 text-white rounded-2xl font-black text-lg flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/30 hover:opacity-90 transition-opacity active:scale-95"
               >
                 <User size={20} />
-                CHOOSE
+                {t('challenge.youChoose')}
               </button>
               <button
                 onClick={startRandomAnimation}
                 className="flex-1 py-4 bg-orange-500 text-white rounded-2xl font-black text-lg flex items-center justify-center gap-2 shadow-lg shadow-orange-500/30 hover:opacity-90 transition-opacity active:scale-95"
               >
                 <Dice5 size={20} />
-                RANDOM
+                {t('challenge.random')}
               </button>
             </div>
 
@@ -312,7 +312,7 @@ const ChallengeModal: React.FC<ChallengeModalProps> = ({ isOpen, onClose, onChal
                 >
                   <div className="p-4 border-b border-slate-100 flex items-center justify-between shrink-0 bg-slate-50">
                     <h3 className="font-black text-slate-800 uppercase tracking-widest flex items-center gap-2">
-                      <User className="text-emerald-500" size={18} /> Choose Opponent
+                      <User className="text-emerald-500" size={18} /> {t('challenge.chooseOpponent')}
                     </h3>
                     <button 
                       onClick={() => setShowYouChoosePopup(false)}
@@ -323,12 +323,12 @@ const ChallengeModal: React.FC<ChallengeModalProps> = ({ isOpen, onClose, onChal
                   </div>
                   
                   <div className="p-4 border-b border-slate-100 flex items-center justify-between shrink-0 bg-white">
-                    <span className="text-xs font-bold text-slate-400 uppercase">Online Players ({onlinePlayers.length})</span>
+                    <span className="text-xs font-bold text-slate-400 uppercase">{t('challenge.onlinePlayers', { count: onlinePlayers.length })}</span>
                     <button onClick={loadOnlinePlayers} className="text-emerald-500 hover:text-emerald-600 p-1 flex items-center gap-1 text-xs font-bold">
                        <motion.div animate={{ rotate: isLoadingPlayers ? 360 : 0 }} transition={{ duration: 1, repeat: isLoadingPlayers ? Infinity : 0, ease: "linear" }}>
                           <Loader2 size={14} />
                        </motion.div>
-                       REFRESH
+                       {t('common.refresh')}
                     </button>
                   </div>
 
@@ -366,7 +366,7 @@ const ChallengeModal: React.FC<ChallengeModalProps> = ({ isOpen, onClose, onChal
                         return (
                           <div className="flex flex-col items-center justify-center h-full text-slate-400 opacity-50">
                             <User size={48} className="mb-2" />
-                            <p className="text-sm font-bold uppercase tracking-widest text-center">No players found.</p>
+                            <p className="text-sm font-bold uppercase tracking-widest text-center">{t('challenge.noPlayers')}</p>
                           </div>
                         );
                       }
@@ -390,7 +390,7 @@ const ChallengeModal: React.FC<ChallengeModalProps> = ({ isOpen, onClose, onChal
                                 <div className={`w-3 h-3 rounded-full ${p.isOnline ? 'bg-emerald-500 shadow-sm shadow-emerald-500/50' : 'bg-slate-300'}`} />
                                 <div className="flex flex-col items-start">
                                   <span className="font-black text-slate-700 text-lg">{p.name}</span>
-                                  {p.isFriend && <span className="text-[10px] font-bold text-emerald-500 uppercase tracking-widest">Friend</span>}
+                                  {p.isFriend && <span className="text-[10px] font-bold text-emerald-500 uppercase tracking-widest">{t('challenge.friend')}</span>}
                                 </div>
                               </div>
                               <div className="w-8 h-8 rounded-full bg-slate-50 text-slate-400 flex items-center justify-center group-hover:bg-emerald-50 group-hover:text-emerald-500 transition-colors">
@@ -424,8 +424,8 @@ const ChallengeModal: React.FC<ChallengeModalProps> = ({ isOpen, onClose, onChal
                       <div className="w-20 h-20 bg-slate-800 rounded-full flex items-center justify-center mx-auto mb-4 border-2 border-slate-700">
                         <X className="text-slate-500" size={40} />
                       </div>
-                      <h3 className="text-2xl font-black text-white uppercase tracking-widest mb-2">No Match</h3>
-                      <p className="text-slate-400 font-medium">Try again later.</p>
+                      <h3 className="text-2xl font-black text-white uppercase tracking-widest mb-2">{t('challenge.noMatch')}</h3>
+                      <p className="text-slate-400 font-medium">{t('challenge.tryAgainLater')}</p>
                     </motion.div>
                   ) : (
                     <div className="text-center w-full">
@@ -448,7 +448,7 @@ const ChallengeModal: React.FC<ChallengeModalProps> = ({ isOpen, onClose, onChal
                       </div>
                       
                       <h4 className="text-sm font-bold text-orange-400 uppercase tracking-[0.3em] mb-4">
-                        {randomResult === 'animating' ? 'FINDING OPPONENT' : 'OPPONENT FOUND'}
+                        {randomResult === 'animating' ? t('challenge.findingOpponent') : t('challenge.opponentFound')}
                       </h4>
                       
                       <div className="bg-slate-800 border-2 border-slate-700 rounded-2xl py-4 px-6 overflow-hidden">
@@ -469,7 +469,7 @@ const ChallengeModal: React.FC<ChallengeModalProps> = ({ isOpen, onClose, onChal
                       {isSending && randomResult === 'found' && (
                         <div className="mt-8 text-emerald-400 font-bold text-sm uppercase tracking-widest flex items-center justify-center gap-2">
                           <Loader2 size={16} className="animate-spin" />
-                          Sending Invite...
+                          {t('challenge.sendingInvite')}
                         </div>
                       )}
                     </div>
@@ -480,7 +480,7 @@ const ChallengeModal: React.FC<ChallengeModalProps> = ({ isOpen, onClose, onChal
                       onClick={() => setShowRandomAnimation(false)}
                       className="mt-8 px-6 py-3 bg-slate-800 text-white rounded-xl font-bold hover:bg-slate-700 transition-colors"
                     >
-                      Close
+                      {t('common.close')}
                     </button>
                   ) : (
                     <button 

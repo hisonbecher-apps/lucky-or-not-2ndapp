@@ -8,32 +8,44 @@ export const useDragToScroll = () => {
     if (!el) return;
 
     let isDown = false;
+    let hasMoved = false;
     let startY: number;
     let scrollTop: number;
 
     const onMouseDown = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('input, textarea, select, button, a, label, [role="button"]')) {
+        return;
+      }
       isDown = true;
-      el.classList.add('cursor-grabbing');
-      el.classList.remove('cursor-pointer', 'cursor-auto');
+      hasMoved = false;
       startY = e.pageY - el.offsetTop;
       scrollTop = el.scrollTop;
     };
 
     const onMouseLeave = () => {
       isDown = false;
+      hasMoved = false;
       el.classList.remove('cursor-grabbing');
     };
 
     const onMouseUp = () => {
       isDown = false;
+      hasMoved = false;
       el.classList.remove('cursor-grabbing');
     };
 
     const onMouseMove = (e: MouseEvent) => {
       if (!isDown) return;
-      e.preventDefault();
       const y = e.pageY - el.offsetTop;
-      const walk = (y - startY) * 1.5; // Multiplier for speed
+      const delta = y - startY;
+      if (!hasMoved && Math.abs(delta) < 6) return;
+      if (!hasMoved) {
+        hasMoved = true;
+        el.classList.add('cursor-grabbing');
+      }
+      e.preventDefault();
+      const walk = delta * 1.5;
       el.scrollTop = scrollTop - walk;
     };
 

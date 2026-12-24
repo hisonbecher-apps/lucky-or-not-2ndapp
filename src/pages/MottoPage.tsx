@@ -4,18 +4,19 @@ import { useAppContext } from '../context/AppContext';
 import { MOTTOS } from '../types';
 import { Quote, Image as ImageIcon, ZoomIn } from 'lucide-react';
 import ImageZoomModal from '../components/ImageZoomModal';
-import { getDailyMottoImage } from '../utils/dailyMotto';
+import { getDailyMottoImage, getMottoTranslation } from '../utils/dailyMotto';
 
 interface MottoPageProps {
   onContinue: () => void;
 }
 
 const MottoPage: React.FC<MottoPageProps> = ({ onContinue }) => {
-  const { selectedMottoIndex, skipMotto, setSkipMotto } = useAppContext();
+  const { selectedMottoIndex, skipMotto, setSkipMotto, language, t } = useAppContext();
   const motto = MOTTOS[selectedMottoIndex % MOTTOS.length];
 
   const [imageSrc, setImageSrc] = useState<string | null>(null);
   const [isZoomOpen, setIsZoomOpen] = useState(false);
+  const translatedMotto = getMottoTranslation(imageSrc, language);
 
   useEffect(() => {
     setImageSrc(getDailyMottoImage());
@@ -30,22 +31,36 @@ const MottoPage: React.FC<MottoPageProps> = ({ onContinue }) => {
   };
 
   return (
-    <div className="h-full w-full flex flex-col bg-white p-8 pb-20">
-      <div className="flex-1 flex flex-col items-center justify-center text-center">
+    <div className="h-full w-full flex flex-col bg-white px-6 py-6 pb-10 overflow-y-auto touch-pan-y">
+      <div className="flex-1 flex flex-col items-center justify-center text-center min-h-0">
         {imageSrc ? (
-          <motion.button
-            type="button"
-            initial={{ scale: 0.8, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            onClick={() => setIsZoomOpen(true)}
-            aria-label="Zoom daily motto"
-            className="w-full max-w-xs aspect-square rounded-3xl border-4 border-amber-100 overflow-hidden relative mb-8 shadow-xl group cursor-zoom-in active:scale-[0.98] transition-transform"
-          >
-            <img src={imageSrc} alt="Motivation" className="w-full h-full object-cover" />
-            <div className="absolute bottom-3 right-3 p-2 rounded-full bg-slate-900/55 text-white backdrop-blur-sm border border-white/25 shadow-md group-hover:scale-110 transition-transform">
-              <ZoomIn size={16} />
-            </div>
-          </motion.button>
+          <div className="w-full max-w-[260px] sm:max-w-xs flex flex-col items-center mb-4">
+            <motion.button
+              type="button"
+              initial={{ scale: 0.8, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              onClick={() => setIsZoomOpen(true)}
+              aria-label="Zoom daily motto"
+              className="w-full aspect-square rounded-3xl border-4 border-amber-100 overflow-hidden relative shadow-xl group cursor-zoom-in active:scale-[0.98] transition-transform"
+            >
+              <img src={imageSrc} alt="Motivation" className="w-full h-full object-cover" />
+              <div className="absolute bottom-3 right-3 p-2 rounded-full bg-slate-900/55 text-white backdrop-blur-sm border border-white/25 shadow-md group-hover:scale-110 transition-transform">
+                <ZoomIn size={16} />
+              </div>
+            </motion.button>
+            {translatedMotto && (
+              <motion.div
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.12 }}
+                className="mt-3 w-full px-4 py-2.5 rounded-2xl bg-amber-50/90 border border-amber-200/80 shadow-sm text-center"
+              >
+                <p className="text-sm font-bold italic text-amber-950 leading-snug">
+                  “{translatedMotto}”
+                </p>
+              </motion.div>
+            )}
+          </div>
         ) : (
           <motion.div
             initial={{ scale: 0.8, opacity: 0 }}
@@ -67,8 +82,8 @@ const MottoPage: React.FC<MottoPageProps> = ({ onContinue }) => {
           </motion.div>
         )}
 
-        <h2 className="text-2xl font-bold text-slate-800 mb-2">Daily Motto</h2>
-        <p className="text-slate-500 text-sm mb-8">A little inspiration for your journey today.</p>
+        <h2 className="text-2xl font-bold text-slate-800 mb-2">{t('motto.title')}</h2>
+        <p className="text-slate-500 text-sm mb-8">{t('motto.subtitle')}</p>
       </div>
 
       <div className="space-y-6">
@@ -86,7 +101,7 @@ const MottoPage: React.FC<MottoPageProps> = ({ onContinue }) => {
             </svg>
           </div>
           <span className="text-sm font-medium text-slate-600 group-hover:text-slate-900 transition-colors">
-            Don't show again for 24 hours
+            {t('motto.dontShow')}
           </span>
         </label>
 
@@ -94,15 +109,15 @@ const MottoPage: React.FC<MottoPageProps> = ({ onContinue }) => {
           onClick={handleContinue}
           className="w-full py-4 bg-emerald-500 hover:bg-emerald-600 text-white rounded-2xl font-bold text-lg shadow-lg shadow-emerald-200 transition-all active:scale-95"
         >
-          Let's Try
+          {t('motto.continue')}
         </button>
       </div>
 
       <ImageZoomModal
         isOpen={isZoomOpen}
         src={imageSrc}
-        alt="Daily Motto"
-        caption="Daily Motto"
+        alt={t('motto.title')}
+        caption={translatedMotto ? `“${translatedMotto}”` : t('motto.title')}
         onClose={() => setIsZoomOpen(false)}
       />
     </div>

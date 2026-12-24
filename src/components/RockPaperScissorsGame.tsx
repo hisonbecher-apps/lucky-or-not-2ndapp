@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { Play, RotateCcw, User, Users, Check, Bot, Swords } from 'lucide-react';
 import { triggerConfetti } from '../utils/confetti';
 import { useAppContext } from '../context/AppContext';
+import { pickLang } from '../i18n/translations';
 import { useSocket } from '../context/SocketContext';
 import { hapticsService } from '../services/hapticsService';
 
@@ -33,7 +34,9 @@ const SHAKE_DURATION = 2.75;
 const SHAKE_TIMES = [0, 0.145, 0.24, 0.47, 0.575, 0.79, 0.895, 1];
 
 const RockPaperScissorsGame: React.FC<RockPaperScissorsGameProps> = ({ onUseCredit, onShowAd, onPlayAgainChallenge }) => {
-  const { playClick, playWin, playLose, user, recordGameResult, playRpsRound, stopRpsRound, stopAllGameSounds } = useAppContext();
+  const { playClick, playWin, playLose, user, recordGameResult, playRpsRound, stopRpsRound, stopAllGameSounds, language, t, getGameTitle } = useAppContext();
+  const L = <T,>(en: T, tr: T, de: T, fr: T, es: T) => pickLang(language, { en, tr, de, fr, es });
+  const choiceLabel = (id: Choice) => (id === 'rock' ? t('game.rock') : id === 'paper' ? t('game.paper') : t('game.scissors'));
   const {
     socket,
     findMatch,
@@ -65,6 +68,9 @@ const RockPaperScissorsGame: React.FC<RockPaperScissorsGameProps> = ({ onUseCred
   const [gameId, setGameId] = useState<string | null>(null);
   const [opponentName, setOpponentName] = useState<string>('CPU');
   const [isRandom, setIsRandom] = useState<boolean>(false);
+  const [isHost, setIsHost] = useState<boolean>(false);
+  const [myReady, setMyReady] = useState<boolean>(false);
+  const [opponentReady, setOpponentReady] = useState<boolean>(false);
 
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const roundStartTimeRef = useRef<number>(0);
@@ -137,14 +143,15 @@ const RockPaperScissorsGame: React.FC<RockPaperScissorsGameProps> = ({ onUseCred
     if (gameState !== 'choosing') return;
     playClick();
     setSelectedChoice(choice);
+    if (mode === 'multi' && gameId) {
+      setMyReady(true);
+      socket?.emit('rps_select_move', { gameId, choice });
+    }
   };
 
-  const startRoundBattle = () => {
-    if (gameState !== 'choosing' || !selectedChoice) return;
-
+  const triggerSimultaneousShake = (myMove: Choice, oppMove: Choice, winner: 'player' | 'opponent' | 'draw', nextMyScore?: number, nextOppScore?: number) => {
     clearAllTimers();
-    const chosen = selectedChoice;
-    setPlayerChoice(chosen);
+    setPlayerChoice(myMove);
     setOpponentChoice(null);
     setIsRevealed(false);
     setRoundWinner(null);
@@ -152,79 +159,86 @@ const RockPaperScissorsGame: React.FC<RockPaperScissorsGameProps> = ({ onUseCred
     setShakeId(prev => prev + 1);
     setGameState('counting');
     roundStartTimeRef.current = Date.now();
-    pendingMultiResultRef.current = null;
 
-    // Start "Rock, Paper, Scissors!" audio synchronously with the 3-shake animation
     playRpsRound();
 
-    // Sync beat labels to rps_round.wav speech timestamps
-    scheduleTimer(() => setBeatLabel('ROCK!'), 520);
-    scheduleTimer(() => setBeatLabel('PAPER!'), 1410);
-    scheduleTimer(() => setBeatLabel('SCISSORS!'), 2320);
+    scheduleTimer(() => setBeatLabel(L('ROCK!', 'TAŞ!', 'STEIN!', 'PIERRE!', '¡PIEDRA!')), 520);
+    scheduleTimer(() => setBeatLabel(L('PAPER!', 'KAĞIT!', 'PAPIER!', 'FEUILLE!', '¡PAPEL!')), 1410);
+    scheduleTimer(() => setBeatLabel(L('SCISSORS!', 'MAKAS!', 'SCHERE!', 'CISEAUX!', '¡TIJERAS!')), 2320);
 
-    if (mode === 'single') {
-      // Pre-compute CPU move, reveal on the 3rd downward slam (~2.44s)
-      const opponentOptions: Choice[] = ['rock', 'paper', 'scissors'];
-      const cpuMove = opponentOptions[Math.floor(Math.random() * 3)];
+    scheduleTimer(() => {
+      hapticsService.medium();
+      setOpponentChoice(oppMove);
+      setIsRevealed(true);
+    }, 2440);
 
-      let winner: 'player' | 'opponent' | 'draw' = 'draw';
-      if (chosen !== cpuMove) {
-        if (
-          (chosen === 'rock' && cpuMove === 'scissors') ||
-          (chosen === 'paper' && cpuMove === 'rock') ||
-          (chosen === 'scissors' && cpuMove === 'paper')
-        ) {
-          winner = 'player';
-        } else {
-          winner = 'opponent';
-        }
+    scheduleTimer(() => {
+      stopRpsRound();
+      setBeatLabel('');
+      setRoundWinner(winner);
+      if (typeof nextMyScore === 'number' && typeof nextOppScore === 'number') {
+        setPlayerScore(nextMyScore);
+        setOpponentScore(nextOppScore);
+      } else if (winner === 'player') {
+        setPlayerScore(prev => prev + 1);
+      } else if (winner === 'opponent') {
+        setOpponentScore(prev => prev + 1);
       }
+      recordGameResult(winner === 'player', 'rps');
+      setGameState('result');
+    }, 3300);
+  };
 
-      // Reveal both hands right on the 3rd downward beat!
-      scheduleTimer(() => {
-        hapticsService.medium();
-        setOpponentChoice(cpuMove);
-        setIsRevealed(true);
-      }, 2440);
+  const startRoundBattle = () => {
+    if (gameState !== 'choosing' || !selectedChoice) return;
 
-      // Show round result & update score right as "Scissors!" finishes (~3.30s)
-      scheduleTimer(() => {
-        stopRpsRound();
-        setBeatLabel('');
-        setRoundWinner(winner);
-        if (winner === 'player') {
-          setPlayerScore(prev => prev + 1);
-          recordGameResult(true, 'rps');
-        } else if (winner === 'opponent') {
-          setOpponentScore(prev => prev + 1);
-          recordGameResult(false, 'rps');
-        } else {
-          recordGameResult(false, 'rps');
-        }
-        setGameState('result');
-      }, 3300);
-    } else if (gameId) {
-      makeChoice(gameId, chosen);
+    if (mode === 'multi') {
+      if (!gameId || !isHost || !myReady || !opponentReady) return;
+      playClick();
+      socket?.emit('rps_start_round', { gameId });
+      return;
     }
+
+    const chosen = selectedChoice;
+    const opponentOptions: Choice[] = ['rock', 'paper', 'scissors'];
+    const cpuMove = opponentOptions[Math.floor(Math.random() * 3)];
+
+    let winner: 'player' | 'opponent' | 'draw' = 'draw';
+    if (chosen !== cpuMove) {
+      if (
+        (chosen === 'rock' && cpuMove === 'scissors') ||
+        (chosen === 'paper' && cpuMove === 'rock') ||
+        (chosen === 'scissors' && cpuMove === 'paper')
+      ) {
+        winner = 'player';
+      } else {
+        winner = 'opponent';
+      }
+    }
+
+    triggerSimultaneousShake(chosen, cpuMove, winner);
   };
 
   // Socket listeners for multiplayer
   useEffect(() => {
     if (!socket) return;
 
-    const handleMatchFound = (data: { gameId: string; opponent: string; isRandom?: boolean }) => {
+    const handleMatchFound = (data: { gameId: string; opponent: string; isHost?: boolean; isRandom?: boolean }) => {
       clearAllTimers();
       setMode('multi');
       setGameId(data.gameId);
       setOpponentName(data.opponent);
+      setIsHost(Boolean(data.isHost));
       setIsRandom(data.isRandom || false);
-      setGameState('ready');
+      setGameState('choosing');
       setCurrentRound(1);
       setPlayerScore(0);
       setOpponentScore(0);
       setSelectedChoice(null);
       setPlayerChoice(null);
       setOpponentChoice(null);
+      setMyReady(false);
+      setOpponentReady(false);
       setIsRevealed(false);
       setBeatLabel('');
       setRoundWinner(null);
@@ -237,6 +251,12 @@ const RockPaperScissorsGame: React.FC<RockPaperScissorsGameProps> = ({ onUseCred
 
     socket.on('match_found', handleMatchFound);
 
+    socket.on('rps_ready_state', (data: { readySocketIds: string[] }) => {
+      const ids = data?.readySocketIds || [];
+      setMyReady(Boolean(socket.id && ids.includes(socket.id)));
+      setOpponentReady(ids.some(id => id !== socket.id));
+    });
+
     socket.on('round_result', (data: { choices: any[]; winner: string | 'draw'; scores: any[] }) => {
       const myChoice = data.choices.find(c => c.socketId === socket.id)?.choice as Choice;
       const oppChoice = data.choices.find(c => c.socketId !== socket.id)?.choice as Choice;
@@ -246,30 +266,14 @@ const RockPaperScissorsGame: React.FC<RockPaperScissorsGameProps> = ({ onUseCred
         data.winner === 'draw' ? 'draw' : data.winner === socket.id ? 'player' : 'opponent';
 
       pendingMultiResultRef.current = { myChoice, oppChoice, winner, myScore, oppScore };
-
-      const elapsed = Date.now() - roundStartTimeRef.current;
-      const revealWait = Math.max(0, 2440 - elapsed);
-      const resultWait = Math.max(revealWait + 600, 3300 - elapsed);
-
-      scheduleTimer(() => {
-        setPlayerChoice(myChoice);
-        setOpponentChoice(oppChoice);
-        setIsRevealed(true);
-      }, revealWait);
-
-      scheduleTimer(() => {
-        stopRpsRound();
-        setBeatLabel('');
-        setRoundWinner(winner);
-        setPlayerScore(myScore);
-        setOpponentScore(oppScore);
-        recordGameResult(winner === 'player', 'rps');
-        setGameState('result');
-      }, resultWait);
+      setMyReady(false);
+      setOpponentReady(false);
+      triggerSimultaneousShake(myChoice, oppChoice, winner, myScore, oppScore);
     });
 
     return () => {
       socket.off('match_found');
+      socket.off('rps_ready_state');
       socket.off('round_result');
       socket.off('challenge_sent');
       socket.off('user_not_found');
@@ -294,6 +298,8 @@ const RockPaperScissorsGame: React.FC<RockPaperScissorsGameProps> = ({ onUseCred
       setSelectedChoice(null);
       setPlayerChoice(null);
       setOpponentChoice(null);
+      setMyReady(false);
+      setOpponentReady(false);
       setIsRevealed(false);
       setBeatLabel('');
       setRoundWinner(null);
@@ -306,6 +312,8 @@ const RockPaperScissorsGame: React.FC<RockPaperScissorsGameProps> = ({ onUseCred
       setSelectedChoice(null);
       setPlayerChoice(null);
       setOpponentChoice(null);
+      setMyReady(false);
+      setOpponentReady(false);
       setIsRevealed(false);
       setBeatLabel('');
       setRoundWinner(null);
@@ -397,7 +405,7 @@ const RockPaperScissorsGame: React.FC<RockPaperScissorsGameProps> = ({ onUseCred
           </motion.div>
         </div>
 
-        <p className="text-slate-500 font-medium mb-4">How many rounds?</p>
+        <p className="text-slate-500 font-medium mb-4">{L('How many rounds?', 'Kaç tur olsun?', 'Wie viele Runden?', 'Combien de manches ?', '¿Cuántas rondas?')}</p>
         <div className="flex items-center gap-4 mb-8">
           {[1, 3, 5, 10].map(num => (
             <button
@@ -419,9 +427,9 @@ const RockPaperScissorsGame: React.FC<RockPaperScissorsGameProps> = ({ onUseCred
           className="w-full py-5 bg-indigo-500 text-white rounded-3xl font-black text-xl shadow-xl shadow-indigo-100 hover:bg-indigo-600 transition-all active:scale-95 flex items-center justify-center gap-3"
         >
           <Play fill="currentColor" />
-          START GAME
+          {t('game.startGame')}
         </button>
-        <p className="mt-4 text-slate-400 font-bold text-xs uppercase tracking-widest">Costs 1 Credit</p>
+        <p className="mt-4 text-slate-400 font-bold text-xs uppercase tracking-widest">{t('common.costs1Credit')}</p>
       </div>
     );
   }
@@ -458,13 +466,13 @@ const RockPaperScissorsGame: React.FC<RockPaperScissorsGameProps> = ({ onUseCred
             </motion.div>
           </div>
         </div>
-        <h3 className="text-2xl font-black text-slate-800 mb-2 uppercase tracking-widest">Matchmaking</h3>
+        <h3 className="text-2xl font-black text-slate-800 mb-2 uppercase tracking-widest">{L('Matchmaking', 'Eşleştirme', 'Spielersuche', 'Matchmaking', 'Emparejando')}</h3>
         <motion.p
           animate={{ opacity: [0.5, 1, 0.5] }}
           transition={{ duration: 1.5, repeat: Infinity }}
           className="text-slate-400 font-medium uppercase tracking-widest text-sm"
         >
-          Searching for opponent...
+          {L('Searching for opponent...', 'Rakip aranıyor...', 'Suche nach Gegner...', "Recherche d'un adversaire...", 'Buscando rival...')}
         </motion.p>
 
         <button
@@ -476,7 +484,7 @@ const RockPaperScissorsGame: React.FC<RockPaperScissorsGameProps> = ({ onUseCred
           }}
           className="mt-12 px-8 py-3 bg-slate-100 text-slate-500 rounded-full font-bold hover:bg-slate-200 transition-colors"
         >
-          Cancel
+          {t('common.cancel')}
         </button>
       </div>
     );
@@ -485,16 +493,17 @@ const RockPaperScissorsGame: React.FC<RockPaperScissorsGameProps> = ({ onUseCred
   if (gameState === 'ready') {
     return (
       <div className="w-full h-full flex flex-col items-center justify-center px-6 text-center">
-        <h2 className="text-3xl font-black text-slate-800 mb-2 uppercase tracking-widest">Match Found!</h2>
+        <h2 className="text-3xl font-black text-slate-800 mb-2 uppercase tracking-widest">{L('Match Found!', 'Eşleşme Bulundu!', 'Gegner gefunden!', 'Adversaire trouvé !', '¡Rival encontrado!')}</h2>
         <p className="text-slate-500 font-medium mb-8">
-          You are playing against <span className="font-bold text-indigo-500">{opponentName}</span>
+          {L('You are playing against ', 'Rakibin: ', 'Du spielst gegen ', 'Tu joues contre ', 'Juegas contra ')}
+          <span className="font-bold text-indigo-500">{opponentName}</span>
         </p>
         <button
           onClick={() => setGameState('choosing')}
           className="w-full py-5 bg-emerald-500 text-white rounded-3xl font-black text-xl shadow-xl shadow-emerald-100 hover:bg-emerald-600 transition-all active:scale-95 flex items-center justify-center gap-3"
         >
           <Check size={24} />
-          START MATCH
+          {L('START MATCH', 'MAÇI BAŞLAT', 'MATCH STARTEN', 'LANCER LE MATCH', 'INICIAR PARTIDA')}
         </button>
       </div>
     );
@@ -523,15 +532,28 @@ const RockPaperScissorsGame: React.FC<RockPaperScissorsGameProps> = ({ onUseCred
       {/* Scoreboard */}
       <div className="absolute top-0 left-0 right-0 flex justify-between items-start px-4 py-2 z-20 mt-12">
         <div className="flex flex-col items-center gap-1">
-          <span className="text-[10px] font-black text-indigo-500 uppercase tracking-widest">{user?.name || 'You'}</span>
+          <span className="text-[10px] font-black text-indigo-500 uppercase tracking-widest">{user?.name || t('common.you')}</span>
           <div className="flex items-center gap-2 bg-white/90 backdrop-blur-sm px-3 py-1 rounded-full border border-indigo-100 shadow-sm">
             <User size={16} className="text-indigo-500" />
             <span className="font-black text-slate-700">{playerScore}</span>
           </div>
+          {mode === 'multi' && gameState === 'choosing' && (
+            <span
+              className={`text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full border ${
+                myReady
+                  ? 'bg-emerald-500 text-white border-emerald-500 shadow-sm'
+                  : 'bg-white/90 text-slate-400 border-slate-200'
+              }`}
+            >
+              {myReady
+                ? L('✓ Ready', '✓ Seçti', '✓ Bereit', '✓ Prêt', '✓ Listo')
+                : L('Choosing…', 'Seçiyor…', 'Wählt…', 'Choisit…', 'Eligiendo…')}
+            </span>
+          )}
         </div>
 
         <div className="bg-indigo-500 text-white px-4 py-1 rounded-full font-black text-xs shadow-sm mt-4 tracking-wider">
-          ROUND {currentRound} / {totalRounds}
+          {L(`ROUND ${currentRound} / ${totalRounds}`, `TUR ${currentRound} / ${totalRounds}`, `RUNDE ${currentRound} / ${totalRounds}`, `MANCHE ${currentRound} / ${totalRounds}`, `RONDA ${currentRound} / ${totalRounds}`)}
         </div>
 
         <div className="flex flex-col items-center gap-1">
@@ -540,6 +562,19 @@ const RockPaperScissorsGame: React.FC<RockPaperScissorsGameProps> = ({ onUseCred
             <span className="font-black text-slate-700">{opponentScore}</span>
             <Bot size={16} className="text-rose-500" />
           </div>
+          {mode === 'multi' && gameState === 'choosing' && (
+            <span
+              className={`text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full border ${
+                opponentReady
+                  ? 'bg-emerald-500 text-white border-emerald-500 shadow-sm'
+                  : 'bg-white/90 text-slate-400 border-slate-200'
+              }`}
+            >
+              {opponentReady
+                ? L('✓ Ready', '✓ Seçti', '✓ Bereit', '✓ Prêt', '✓ Listo')
+                : L('Choosing…', 'Seçiyor…', 'Wählt…', 'Choisit…', 'Eligiendo…')}
+            </span>
+          )}
         </div>
       </div>
 
@@ -556,7 +591,7 @@ const RockPaperScissorsGame: React.FC<RockPaperScissorsGameProps> = ({ onUseCred
                 exit={{ opacity: 0, scale: 1.35, y: -10 }}
                 transition={{ duration: 0.2 }}
                 className={`px-6 py-1.5 rounded-full font-black text-2xl sm:text-3xl tracking-widest uppercase shadow-lg border ${
-                  beatLabel === 'SCISSORS!'
+                  beatLabel === 'SCISSORS!' || beatLabel === 'MAKAS!' || beatLabel === 'SCHERE!' || beatLabel === 'CISEAUX!' || beatLabel === '¡TIJERAS!'
                     ? 'bg-gradient-to-r from-indigo-500 to-rose-500 text-white border-white/40'
                     : 'bg-white/95 text-indigo-600 border-indigo-100'
                 }`}
@@ -695,7 +730,7 @@ const RockPaperScissorsGame: React.FC<RockPaperScissorsGameProps> = ({ onUseCred
               className="absolute bottom-6 left-0 right-0 px-5 flex flex-col items-center z-20"
             >
               <p className="text-xs font-black text-slate-400 mb-3 uppercase tracking-[0.2em]">
-                Choose Your Move
+                {L('Choose Your Move', 'Hamleni Seç', 'Wähle deinen Zug', 'Choisis ton coup', 'Elige tu jugada')}
               </p>
               <div className="flex gap-3 mb-4">
                 {CHOICES.map(choice => {
@@ -718,7 +753,7 @@ const RockPaperScissorsGame: React.FC<RockPaperScissorsGameProps> = ({ onUseCred
                       )}
                       <img
                         src={choice.playerImg}
-                        alt={choice.label}
+                        alt={choiceLabel(choice.id)}
                         draggable={false}
                         className="w-14 h-12 object-contain"
                       />
@@ -727,26 +762,55 @@ const RockPaperScissorsGame: React.FC<RockPaperScissorsGameProps> = ({ onUseCred
                           isSelected ? 'text-indigo-600' : 'text-slate-400'
                         }`}
                       >
-                        {choice.label}
+                        {choiceLabel(choice.id)}
                       </span>
                     </motion.button>
                   );
                 })}
               </div>
 
-              <motion.button
-                whileTap={selectedChoice ? { scale: 0.96 } : undefined}
-                disabled={!selectedChoice}
-                onClick={startRoundBattle}
-                className={`w-full max-w-[296px] py-3.5 rounded-2xl font-black text-base uppercase tracking-widest flex items-center justify-center gap-2 transition-all ${
-                  selectedChoice
-                    ? 'bg-gradient-to-r from-indigo-500 to-violet-500 text-white shadow-xl shadow-indigo-200 hover:from-indigo-600 hover:to-violet-600 cursor-pointer'
-                    : 'bg-slate-200/80 text-slate-400 cursor-not-allowed'
-                }`}
-              >
-                <Swords size={18} />
-                {selectedChoice ? 'PLAY ROUND' : 'SELECT A MOVE'}
-              </motion.button>
+              {mode === 'multi' ? (
+                (() => {
+                  const canHostStart = isHost && myReady && opponentReady;
+                  return (
+                    <motion.button
+                      whileTap={canHostStart ? { scale: 0.96 } : undefined}
+                      disabled={!canHostStart}
+                      onClick={startRoundBattle}
+                      className={`w-full max-w-[310px] py-3.5 px-4 rounded-2xl font-black text-sm uppercase tracking-wider flex items-center justify-center gap-2 transition-all ${
+                        canHostStart
+                          ? 'bg-gradient-to-r from-emerald-500 to-indigo-600 text-white shadow-xl shadow-emerald-200 hover:brightness-105 cursor-pointer animate-pulse'
+                          : 'bg-slate-200/85 text-slate-500 cursor-not-allowed'
+                      }`}
+                    >
+                      <Swords size={18} />
+                      {!selectedChoice
+                        ? L('SELECT A MOVE', 'BİR HAMLE SEÇ', 'ZUG WÄHLEN', 'CHOISIS UN COUP', 'ELIGE UNA JUGADA')
+                        : !opponentReady
+                        ? L(`Waiting for ${opponentName}…`, `${opponentName} seçiyor…`, `Warte auf ${opponentName}…`, `En attente de ${opponentName}…`, `Esperando a ${opponentName}…`)
+                        : isHost
+                        ? L('START', 'BAŞLAT', 'STARTEN', 'DÉMARRER', 'INICIAR')
+                        : L(`Both ready • ${opponentName} starts…`, `İkisi de hazır • ${opponentName} başlatıyor…`, `Beide bereit • ${opponentName} startet…`, `Prêts • ${opponentName} lance…`, `Listos • ${opponentName} inicia…`)}
+                    </motion.button>
+                  );
+                })()
+              ) : (
+                <motion.button
+                  whileTap={selectedChoice ? { scale: 0.96 } : undefined}
+                  disabled={!selectedChoice}
+                  onClick={startRoundBattle}
+                  className={`w-full max-w-[296px] py-3.5 rounded-2xl font-black text-base uppercase tracking-widest flex items-center justify-center gap-2 transition-all ${
+                    selectedChoice
+                      ? 'bg-gradient-to-r from-indigo-500 to-violet-500 text-white shadow-xl shadow-indigo-200 hover:from-indigo-600 hover:to-violet-600 cursor-pointer'
+                      : 'bg-slate-200/80 text-slate-400 cursor-not-allowed'
+                  }`}
+                >
+                  <Swords size={18} />
+                  {selectedChoice
+                    ? L('PLAY ROUND', 'TURU OYNA', 'RUNDE SPIELEN', 'JOUER LA MANCHE', 'JUGAR RONDA')
+                    : L('SELECT A MOVE', 'BİR HAMLE SEÇ', 'ZUG WÄHLEN', 'CHOISIS UN COUP', 'ELIGE UNA JUGADA')}
+                </motion.button>
+              )}
             </motion.div>
           )}
 
@@ -775,13 +839,13 @@ const RockPaperScissorsGame: React.FC<RockPaperScissorsGameProps> = ({ onUseCred
                   }`}
                 >
                   {roundWinner === 'player'
-                    ? `${user?.name || 'You'} Won!`
+                    ? L(`${user?.name || 'You'} Won!`, `${user?.name || 'Sen'} Kazandın!`, `${user?.name || 'Du'} gewinnst!`, `${user?.name || 'Toi'} gagne !`, `¡${user?.name || 'Tú'} ganaste!`)
                     : roundWinner === 'opponent'
-                    ? `${opponentName} Won!`
-                    : 'Draw! Replay Round'}
+                    ? L(`${opponentName} Won!`, `${opponentName} Kazandı!`, `${opponentName} gewinnt!`, `${opponentName} gagne !`, `¡${opponentName} ganó!`)
+                    : L('Draw! Replay Round', 'Berabere! Turu Tekrarla', 'Unentschieden! Runde wiederholen', 'Égalité ! Rejouer la manche', '¡Empate! Repite la ronda')}
                 </div>
                 <div className="mt-1 text-xs font-bold uppercase tracking-widest text-slate-400">
-                  {playerChoice} vs {opponentChoice}
+                  {choiceLabel(playerChoice)} vs {choiceLabel(opponentChoice)}
                 </div>
               </motion.div>
             </motion.div>
@@ -801,14 +865,14 @@ const RockPaperScissorsGame: React.FC<RockPaperScissorsGameProps> = ({ onUseCred
                 </div>
                 <h2 className="text-xl font-black text-slate-900 mb-1 uppercase text-center">
                   {playerScore > opponentScore
-                    ? `${user?.name || 'You'} Victory!`
+                    ? L(`${user?.name || 'You'} Victory!`, `${user?.name || 'Sen'} Kazandın!`, `${user?.name || 'Du'} siegst!`, `Victoire de ${user?.name || 'Toi'} !`, `¡Victoria de ${user?.name || 'Tú'}!`)
                     : playerScore < opponentScore
-                    ? `${opponentName} Victory!`
-                    : "It's a Tie!"}
+                    ? L(`${opponentName} Victory!`, `${opponentName} Kazandı!`, `${opponentName} siegt!`, `Victoire de ${opponentName} !`, `¡Victoria de ${opponentName}!`)
+                    : L("It's a Tie!", 'Berabere!', 'Unentschieden!', 'Égalité !', '¡Empate!')}
                 </h2>
                 <div className="flex items-center gap-4 my-4">
                   <div className="text-center">
-                    <div className="text-[10px] font-bold text-slate-400 uppercase">You</div>
+                    <div className="text-[10px] font-bold text-slate-400 uppercase">{t('common.you')}</div>
                     <div className="text-2xl font-black text-indigo-500">{playerScore}</div>
                   </div>
                   <div className="text-xl font-black text-slate-200">-</div>
@@ -824,7 +888,7 @@ const RockPaperScissorsGame: React.FC<RockPaperScissorsGameProps> = ({ onUseCred
                       className="w-full py-3 bg-indigo-500 text-white rounded-xl font-black text-base shadow-lg shadow-indigo-100 hover:bg-indigo-600 transition-all active:scale-95 flex items-center justify-center gap-2"
                     >
                       <RotateCcw size={18} />
-                      BACK TO MENU
+                      {t('common.mainMenu').toUpperCase()}
                     </button>
                   ) : (
                     <button
@@ -832,17 +896,17 @@ const RockPaperScissorsGame: React.FC<RockPaperScissorsGameProps> = ({ onUseCred
                       className="w-full py-3 bg-indigo-500 text-white rounded-xl font-black text-base shadow-lg shadow-indigo-100 hover:bg-indigo-600 transition-all active:scale-95 flex items-center justify-center gap-2"
                     >
                       <RotateCcw size={18} />
-                      PLAY AGAIN
+                      {t('common.playAgain').toUpperCase()}
                     </button>
                   )}
                   <button
                     onClick={resetToSetup}
                     className="w-full py-1.5 text-slate-400 font-bold text-xs hover:text-slate-600 transition-colors"
                   >
-                    Change Mode
+                    {L('Change Mode', 'Modu Değiştir', 'Modus ändern', 'Changer de mode', 'Cambiar modo')}
                   </button>
                   <div className="pt-2">
-                    <ShareResult gameName="Rock Paper Scissors" />
+                    <ShareResult gameName={getGameTitle('rps')} />
                   </div>
                 </div>
               </div>

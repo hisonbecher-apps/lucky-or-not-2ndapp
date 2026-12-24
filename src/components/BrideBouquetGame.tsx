@@ -4,6 +4,7 @@ import { RotateCcw, Users, Play, Send, Check, Trash2, X, Plus } from 'lucide-rea
 import { triggerConfetti } from '../utils/confetti';
 import { useSocket } from '../context/SocketContext';
 import { useAppContext } from '../context/AppContext';
+import { pickLang } from '../i18n/translations';
 
 import ShareResult from './ShareResult';
 
@@ -16,7 +17,8 @@ interface BrideBouquetGameProps {
 
 
 const BrideBouquetGame: React.FC<BrideBouquetGameProps> = ({ onUseCredit, onShowAd, onPlayAgainChallenge }) => {
-  const { user, playClick, playWin, playLose, recordGameResult, stopAllGameSounds } = useAppContext();
+  const { user, playClick, playWin, playLose, recordGameResult, stopAllGameSounds, language, t, getGameTitle } = useAppContext();
+  const L = <T,>(en: T, tr: T, de: T, fr: T, es: T) => pickLang(language, { en, tr, de, fr, es });
   const { socket, onlineCount, brideBouquetInvite, setBrideBouquetInvite, pendingMatchEvent, clearPendingMatchEvent } = useSocket();
   const [gameState, setGameState] = useState<'setup' | 'idle' | 'tossing' | 'result' | 'matchmaking'>('setup');
   const [result, setResult] = useState<'caught' | 'missed' | null>(null);
@@ -181,9 +183,9 @@ const BrideBouquetGame: React.FC<BrideBouquetGameProps> = ({ onUseCredit, onShow
             className="w-full py-5 bg-red-500 text-white rounded-3xl font-black text-xl shadow-xl shadow-red-100 hover:bg-red-600 transition-all active:scale-95 flex items-center justify-center gap-3"
           >
             <Play fill="currentColor" />
-            START GAME
+            {t('game.startGame')}
           </button>
-        <p className="mt-4 text-slate-400 font-bold text-xs uppercase tracking-widest">Costs 1 Credit</p>
+        <p className="mt-4 text-slate-400 font-bold text-xs uppercase tracking-widest">{t('common.costs1Credit')}</p>
       </div>
     );
   }
@@ -215,20 +217,20 @@ const BrideBouquetGame: React.FC<BrideBouquetGameProps> = ({ onUseCredit, onShow
             </motion.div>
           </div>
         </div>
-        <h3 className="text-2xl font-black text-slate-800 mb-2 uppercase tracking-widest">Matchmaking</h3>
+        <h3 className="text-2xl font-black text-slate-800 mb-2 uppercase tracking-widest">{L('Matchmaking', 'Eşleştirme', 'Spielersuche', 'Matchmaking', 'Emparejando')}</h3>
         <motion.p 
           animate={{ opacity: [0.5, 1, 0.5] }}
           transition={{ duration: 1.5, repeat: Infinity }}
           className="text-slate-400 font-medium uppercase tracking-widest text-sm"
         >
-          Searching for opponent...
+          {L('Searching for opponent...', 'Rakip aranıyor...', 'Suche nach Gegner...', "Recherche d'un adversaire...", 'Buscando rival...')}
         </motion.p>
         
         <button
           onClick={() => setGameState('setup')}
           className="mt-12 px-8 py-3 bg-slate-100 text-slate-500 rounded-full font-bold hover:bg-slate-200 transition-colors"
         >
-          Cancel
+          {t('common.cancel')}
         </button>
       </div>
     );
@@ -254,16 +256,18 @@ const BrideBouquetGame: React.FC<BrideBouquetGameProps> = ({ onUseCredit, onShow
                 <img src="/images/caught_bouquet.webp" alt="Bride Bouquet" className="w-full h-full object-cover" />
               </motion.div>
               <h2 className="text-2xl font-black text-slate-800 uppercase tracking-widest mb-4">
-                Bride Bouquet Toss
+                {L('Bride Bouquet Toss', 'Gelin Çiçeği Atışı', 'Brautstrauß-Wurf', 'Lancer du Bouquet', 'Lanzamiento del Ramo')}
               </h2>
               <p className="text-slate-500 font-medium mb-12">
-                {gameId ? 'Multiplayer Challenge' : 'Will you be the next one to get married?'}
+                {gameId
+                  ? L('Multiplayer Challenge', 'Çok Oyunculu Meydan Okuma', 'Mehrspieler-Herausforderung', 'Défi Multijoueur', 'Desafío Multijugador')
+                  : L('Will you be the next one to get married?', 'Sıradaki evlenecek kişi sen misin?', 'Bist du als Nächstes an der Reihe zu heiraten?', 'Seras-tu la prochaine personne à te marier ?', '¿Serás la próxima persona en casarse?')}
               </p>
               
               {gameId && (
                 <div className="mb-8 flex flex-wrap justify-center gap-2">
                   <div className="px-3 py-1 bg-red-100 text-red-600 rounded-full text-xs font-bold uppercase tracking-wider">
-                    {user?.name} (You)
+                    {user?.name} ({t('common.you')})
                   </div>
                   {multiplayerPlayers.filter(p => p.socketId !== socket?.id).map(p => (
                     <div key={p.socketId} className="px-3 py-1 bg-slate-100 text-slate-600 rounded-full text-xs font-bold uppercase tracking-wider">
@@ -278,16 +282,18 @@ const BrideBouquetGame: React.FC<BrideBouquetGameProps> = ({ onUseCredit, onShow
                 disabled={gameId && !isHost}
                 className={`px-12 py-4 bg-red-500 hover:bg-red-600 text-white rounded-full font-black text-xl shadow-xl transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed`}
               >
-                {gameId && !isHost ? 'WAITING FOR HOST...' : 'TOSS BOUQUET'}
+                {gameId && !isHost
+                  ? L('WAITING FOR HOST...', 'EV SAHİBİ BEKLENİYOR...', 'WARTE AUF GASTGEBER...', "EN ATTENTE DE L'HÔTE...", 'ESPERANDO AL ANFITRIÓN...')
+                  : t('game.tossBouquet')}
               </button>
-              <p className="mt-4 text-slate-400 font-bold text-xs uppercase tracking-widest">Costs 1 Credit</p>
+              <p className="mt-4 text-slate-400 font-bold text-xs uppercase tracking-widest">{t('common.costs1Credit')}</p>
               
               {gameId && (
                 <button 
                   onClick={resetGame}
                   className="mt-8 text-slate-400 font-bold text-xs uppercase tracking-widest hover:text-red-500 transition-colors"
                 >
-                  Leave Game
+                  {L('Leave Game', 'Oyundan Ayrıl', 'Spiel verlassen', 'Quitter la partie', 'Salir del juego')}
                 </button>
               )}
             </motion.div>
@@ -328,7 +334,7 @@ const BrideBouquetGame: React.FC<BrideBouquetGameProps> = ({ onUseCredit, onShow
                   }}
                   className="mt-5 px-5 py-2 rounded-full bg-white/80 border border-rose-100 text-rose-500 text-xs font-black uppercase tracking-widest shadow-sm hover:bg-rose-50 active:scale-95 transition-all"
                 >
-                  Skip to Result
+                  {L('Skip to Result', 'Sonuca Geç', 'Zum Ergebnis', 'Passer au résultat', 'Ver resultado')}
                 </motion.button>
               )}
             </motion.div>
@@ -347,20 +353,28 @@ const BrideBouquetGame: React.FC<BrideBouquetGameProps> = ({ onUseCredit, onShow
                 />
               </div>
               <h3 className={`text-3xl font-black uppercase tracking-tighter mb-2 ${result === 'caught' ? 'text-red-600' : 'text-slate-400'}`}>
-                {result === 'caught' ? 'You caught it!' : (gameId && winnerName ? `${winnerName} caught it!` : 'Not this time!')}
+                {result === 'caught'
+                  ? L('You caught it!', 'Sen yakaladın!', 'Du hast ihn gefangen!', 'Tu l’as attrapé !', '¡Lo atrapaste!')
+                  : (gameId && winnerName
+                    ? L(`${winnerName} caught it!`, `${winnerName} yakaladı!`, `${winnerName} hat ihn gefangen!`, `${winnerName} l’a attrapé !`, `¡${winnerName} lo atrapó!`)
+                    : L('Not this time!', 'Bu sefer olmadı!', 'Diesmal nicht!', 'Pas cette fois !', '¡Esta vez no!'))}
               </h3>
               <p className="text-slate-500 font-medium mb-12">
-                {result === 'caught' ? 'Get ready for the big day!' : (gameId && winnerName ? `${winnerName} is next to get married!` : 'Try again!')}
+                {result === 'caught'
+                  ? L('Get ready for the big day!', 'Büyük güne hazırlan!', 'Mach dich bereit für den großen Tag!', 'Prépare-toi pour le grand jour !', '¡Prepárate para el gran día!')
+                  : (gameId && winnerName
+                    ? L(`${winnerName} is next to get married!`, `Sıradaki düğün ${winnerName} için!`, `${winnerName} heiratet als Nächstes!`, `${winnerName} va se marier ensuite !`, `¡${winnerName} será la próxima boda!`)
+                    : L('Try again!', 'Tekrar dene!', 'Versuch es nochmal!', 'Réessaie !', '¡Intenta de nuevo!'))}
               </p>
               <button
                 onClick={resetGame}
                 className="flex items-center gap-2 bg-slate-100 text-slate-600 px-8 py-3 rounded-full font-bold hover:bg-slate-200 transition-colors mx-auto"
               >
                 <RotateCcw size={18} />
-                Try Again
+                {t('common.tryAgain')}
               </button>
               <div className="mt-4 max-w-[200px] mx-auto">
-                <ShareResult gameName="Bride Bouquet" />
+                <ShareResult gameName={getGameTitle('bride-bouquet')} />
               </div>
             </motion.div>
           )}

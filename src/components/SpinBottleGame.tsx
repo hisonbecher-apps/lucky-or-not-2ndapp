@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { Plus, Trash2, Play, RotateCcw, Users, Sparkles, MessageCircleHeart, Flame } from 'lucide-react';
 import { triggerConfetti } from '../utils/confetti';
 import { useAppContext } from '../context/AppContext';
+import { pickLang } from '../i18n/translations';
 import { useSocket } from '../context/SocketContext';
 import { useDragToScroll } from '../hooks/useDragToScroll';
 
@@ -42,8 +43,97 @@ const DARES = [
   "Compliment every player in the circle with total sincerity!"
 ];
 
+const TRUTHS_TR = [
+  "Arkadaşlarından sakladığın en komik sır nedir?",
+  "İlk hoşlandığın kişi kimdi?",
+  "Çalma listendeki en utandırıcı şarkı hangisi?",
+  "Buradaki biriyle bir günlüğüne hayatını değiştirebilsen kim olurdu?",
+  "Bu hafta söylediğin en büyük beyaz yalan neydi?",
+  "Gizlice sahip olduğun garip bir yetenek nedir?",
+  "Şimdiye kadar yaptığın en spontane şey neydi?",
+  "Yarın piyangoyu kazansan alacağın ilk saçma şey ne olurdu?"
+];
+
+const DARES_TR = [
+  "10 saniye boyunca en iyi ünlü taklidini yap!",
+  "Bir sonraki çevirmeye kadar farklı bir aksanla konuş!",
+  "Galerindeki son fotoğrafı göster (atlamak yok!).",
+  "Şu an 10 kez sevinç zıplaması yap!",
+  "Odadaki herkese teşekkür eden dramatik bir 15 saniyelik Oscar konuşması yap.",
+  "Grubun seçtiği komik bir pozu 15 saniye boyunca bozmadan tut!",
+  "En sevdiğin şarkının nakaratını yüksek sesle söyle!",
+  "Çemberdeki her oyuncuya tüm içtenliğinle bir iltifat et!"
+];
+
+const TRUTHS_DE = [
+  "Was ist das lustigste Geheimnis, das du vor deinen Freunden geheim gehalten hast?",
+  "Wer war dein allererster Schwarm?",
+  "Welcher ist der peinlichste Song in deiner Playlist?",
+  "Mit wem hier würdest du für einen Tag das Leben tauschen?",
+  "Was war die größte Notlüge, die du diese Woche erzählt hast?",
+  "Welches seltsame Talent hast du heimlich?",
+  "Was war das Spontanste, das du je getan hast?",
+  "Wenn du morgen im Lotto gewinnst, was wäre das erste Verrückte, das du kaufst?"
+];
+
+const DARES_DE = [
+  "Mach 10 Sekunden lang deine beste Promi-Imitation!",
+  "Sprich bis zur nächsten Runde mit einem Akzent!",
+  "Zeig das letzte Foto in deiner Galerie (ohne Überspringen!).",
+  "Mach jetzt sofort 10 fröhliche Hampelmänner!",
+  "Halte eine dramatische 15-Sekunden-Oscar-Rede und danke allen im Raum.",
+  "Lass die Gruppe eine lustige Pose aussuchen und halte sie 15 Sekunden!",
+  "Sing den Refrain deines Lieblingssongs laut vor!",
+  "Mach jedem Spieler in der Runde ein ehrlich gemeintes Kompliment!"
+];
+
+const TRUTHS_FR = [
+  "Quel est le secret le plus drôle que tu aies caché à tes amis ?",
+  "Qui a été ton tout premier coup de cœur ?",
+  "Quelle est la chanson la plus embarrassante de ta playlist ?",
+  "Si tu pouvais échanger ta vie avec quelqu'un ici pour une journée, qui choisirais-tu ?",
+  "Quel est le plus gros mensonge innocent que tu aies dit cette semaine ?",
+  "Quel talent bizarre caches-tu secrètement ?",
+  "Quelle est la chose la plus spontanée que tu aies jamais faite ?",
+  "Si tu gagnais au loto demain, quelle serait la première folie que tu achèterais ?"
+];
+
+const DARES_FR = [
+  "Fais ta meilleure imitation de célébrité pendant 10 secondes !",
+  "Parle avec un accent jusqu'au prochain tour !",
+  "Montre la dernière photo de ta galerie (interdit de passer !).",
+  "Fais 10 sauts étoilés de victoire tout de suite !",
+  "Fais un discours dramatique des Oscars de 15 secondes en remerciant tout le monde.",
+  "Laisse le groupe choisir une pose drôle et tiens-la pendant 15 secondes !",
+  "Chante le refrain de ta chanson préférée à voix haute !",
+  "Fais un compliment sincère à chaque joueur du cercle !"
+];
+
+const TRUTHS_ES = [
+  "¿Cuál es el secreto más gracioso que le has ocultado a tus amigos?",
+  "¿Quién fue tu primer amor platónico?",
+  "¿Cuál es la canción más vergonzosa de tu playlist?",
+  "Si pudieras cambiar de vida con alguien aquí por un día, ¿con quién sería?",
+  "¿Cuál es la mayor mentira piadosa que has dicho esta semana?",
+  "¿Qué talento raro tienes en secreto?",
+  "¿Qué es lo más espontáneo que has hecho en tu vida?",
+  "Si ganaras la lotería mañana, ¿qué sería lo primero gracioso que comprarías?"
+];
+
+const DARES_ES = [
+  "¡Haz tu mejor imitación de un famoso durante 10 segundos!",
+  "¡Habla con otro acento hasta el próximo giro!",
+  "Muestra la última foto de tu galería (¡sin saltarla!).",
+  "¡Haz 10 saltos de estrella de celebración ahora mismo!",
+  "Da un discurso dramático de los Óscar de 15 segundos agradeciendo a todos.",
+  "¡Deja que el grupo elija una pose graciosa y mantenla 15 segundos!",
+  "¡Canta el coro de tu canción favorita en voz alta!",
+  "¡Hazle un cumplido sincero a cada jugador del círculo!"
+];
+
 const SpinBottleGame: React.FC<SpinBottleGameProps> = ({ onUseCredit, onShowAd, onPlayAgainChallenge }) => {
-  const { playClick, playBottleSpin, stopBottleSpin, playBottleResult, user, stopAllGameSounds, showToast } = useAppContext();
+  const { playClick, playBottleSpin, stopBottleSpin, playBottleResult, user, stopAllGameSounds, showToast, language, getGameTitle } = useAppContext();
+  const L = <T,>(en: T, tr: T, de: T, fr: T, es: T) => pickLang(language, { en, tr, de, fr, es });
   const { socket, pendingMatchEvent, clearPendingMatchEvent } = useSocket();
   const scrollRef = useDragToScroll();
   const [players, setPlayers] = useState<string[]>(['', '']);
@@ -71,6 +161,9 @@ const SpinBottleGame: React.FC<SpinBottleGameProps> = ({ onUseCredit, onShowAd, 
   const [isMyTurn, setIsMyTurn] = useState(false);
   const [currentTurnName, setCurrentTurnName] = useState<string>('');
   const [winnerName, setWinnerName] = useState<string | null>(null);
+  const [winnerSocketId, setWinnerSocketId] = useState<string | null>(null);
+  const [hasPickedPrompt, setHasPickedPrompt] = useState<boolean>(true);
+  const multiPlayersRef = useRef<{ name: string; socketId: string }[]>([]);
 
   const spinTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const confettiIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -86,6 +179,7 @@ const SpinBottleGame: React.FC<SpinBottleGameProps> = ({ onUseCredit, onShowAd, 
     if (!socket) return;
 
     const handleStarted = (data: any) => {
+      multiPlayersRef.current = data.players.map((p: any) => ({ name: p.name, socketId: p.socketId }));
       setPlayers(data.players.map((p: any) => p.name));
       setIsGameStarted(true);
       setIsMultiplayer(true);
@@ -94,6 +188,8 @@ const SpinBottleGame: React.FC<SpinBottleGameProps> = ({ onUseCredit, onShowAd, 
       const turnPlayer = data.players.find((p: any) => p.socketId === data.turnSocketId);
       setCurrentTurnName(turnPlayer?.name || '');
       setWinnerName(null);
+      setWinnerSocketId(null);
+      setHasPickedPrompt(true);
       setWinner(null);
       setWinnerSlice(null);
       setPromptCard(null);
@@ -111,14 +207,21 @@ const SpinBottleGame: React.FC<SpinBottleGameProps> = ({ onUseCredit, onShowAd, 
       setIsSpinning(true);
       setPromptCard(null);
       setWinnerSlice(null);
+      setHasPickedPrompt(false);
       playBottleSpin();
 
       if (spinTimeoutRef.current) clearTimeout(spinTimeoutRef.current);
       spinTimeoutRef.current = setTimeout(() => {
         setIsSpinning(false);
         stopBottleSpin();
+        const sliceIdx =
+          typeof data.winnerIndex === 'number'
+            ? data.winnerIndex
+            : multiPlayersRef.current.findIndex(p => p.socketId === data.winnerSocketId);
         setWinner(data.winnerName);
         setWinnerName(data.winnerName);
+        setWinnerSocketId(data.winnerSocketId || null);
+        setWinnerSlice(sliceIdx >= 0 ? sliceIdx : null);
         setIsMyTurn(data.winnerSocketId === socket.id);
         setCurrentTurnName(data.winnerName);
         playBottleResult();
@@ -126,11 +229,22 @@ const SpinBottleGame: React.FC<SpinBottleGameProps> = ({ onUseCredit, onShowAd, 
       }, 2800);
     });
 
+    socket.on('spin_bottle_prompt_selected', (data: { type: 'truth' | 'dare'; promptIndex: number }) => {
+      const list =
+        data.type === 'truth'
+          ? L(TRUTHS, TRUTHS_TR, TRUTHS_DE, TRUTHS_FR, TRUTHS_ES)
+          : L(DARES, DARES_TR, DARES_DE, DARES_FR, DARES_ES);
+      const safeIdx = Math.abs(Number(data.promptIndex) || 0) % list.length;
+      setPromptCard({ type: data.type, text: list[safeIdx] });
+      setHasPickedPrompt(true);
+    });
+
     return () => {
       socket.off('spin_bottle_started');
       socket.off('spin_bottle_result');
+      socket.off('spin_bottle_prompt_selected');
     };
-  }, [socket, playBottleSpin, stopBottleSpin]);
+  }, [socket, playBottleSpin, stopBottleSpin, language]);
 
   const triggerEffects = () => {
     triggerConfetti({
@@ -194,7 +308,7 @@ const SpinBottleGame: React.FC<SpinBottleGameProps> = ({ onUseCredit, onShowAd, 
   const startGame = () => {
     const validPlayers = players.filter(p => p.trim() !== '');
     if (validPlayers.length < 2 || validPlayers.length > 14) {
-      showToast('Please enter between 2 and 14 players.', 'error');
+      showToast(L('Please enter between 2 and 14 players.', 'Lütfen 2 ile 14 arasında oyuncu girin.', 'Bitte gib zwischen 2 und 14 Spieler ein.', 'Veuillez entrer entre 2 et 14 joueurs.', 'Por favor ingresa entre 2 y 14 jugadores.'), 'error');
       return;
     }
     setPlayers(validPlayers);
@@ -207,10 +321,12 @@ const SpinBottleGame: React.FC<SpinBottleGameProps> = ({ onUseCredit, onShowAd, 
 
     if (isMultiplayer) {
       if (!isMyTurn) return;
+      if (winnerSocketId && !hasPickedPrompt) return;
 
-      const sliceAngle = 360 / players.length;
+      const activePlayers = players.slice(0, 2);
+      const sliceAngle = 360 / activePlayers.length;
       const margin = sliceAngle * 0.15;
-      const targetSlice = Math.floor(Math.random() * players.length);
+      const targetSlice = Math.floor(Math.random() * activePlayers.length);
       const safeAngle = margin + Math.random() * (sliceAngle - 2 * margin);
       const finalTargetAngle = targetSlice * sliceAngle + safeAngle;
 
@@ -264,10 +380,20 @@ const SpinBottleGame: React.FC<SpinBottleGameProps> = ({ onUseCredit, onShowAd, 
   };
 
   const drawPrompt = (type: 'truth' | 'dare') => {
+    if (isMultiplayer && winnerSocketId && winnerSocketId !== socket?.id) return;
     playClick();
-    const list = type === 'truth' ? TRUTHS : DARES;
-    const text = list[Math.floor(Math.random() * list.length)];
+    const list =
+      type === 'truth'
+        ? L(TRUTHS, TRUTHS_TR, TRUTHS_DE, TRUTHS_FR, TRUTHS_ES)
+        : L(DARES, DARES_TR, DARES_DE, DARES_FR, DARES_ES);
+    const promptIndex = Math.floor(Math.random() * list.length);
+    const text = list[promptIndex];
     setPromptCard({ type, text });
+    setHasPickedPrompt(true);
+
+    if (isMultiplayer && gameId) {
+      socket?.emit('spin_bottle_prompt', { gameId, type, promptIndex });
+    }
   };
 
   const resetGame = () => {
@@ -298,7 +424,7 @@ const SpinBottleGame: React.FC<SpinBottleGameProps> = ({ onUseCredit, onShowAd, 
           className="w-12 h-24 object-contain mb-3 drop-shadow-lg"
         />
         <h2 className="text-xl font-black text-slate-800 mb-5 uppercase tracking-wider">
-          Enter Players
+          {L('Enter Players', 'Oyuncuları Gir', 'Spieler eingeben', 'Entrer les joueurs', 'Ingresar jugadores')}
         </h2>
 
         <div
@@ -315,7 +441,7 @@ const SpinBottleGame: React.FC<SpinBottleGameProps> = ({ onUseCredit, onShowAd, 
               <input
                 type="text"
                 value={player}
-                placeholder={`Player ${index + 1}`}
+                placeholder={L(`Player ${index + 1}`, `Oyuncu ${index + 1}`, `Spieler ${index + 1}`, `Joueur ${index + 1}`, `Jugador ${index + 1}`)}
                 onChange={(e) => updatePlayer(index, e.target.value)}
                 className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 focus:outline-none focus:border-emerald-400 transition-colors font-medium"
               />
@@ -337,7 +463,7 @@ const SpinBottleGame: React.FC<SpinBottleGameProps> = ({ onUseCredit, onShowAd, 
             className="mt-4 flex items-center gap-2 text-emerald-600 font-bold text-sm hover:bg-emerald-50 px-4 py-2 rounded-full transition-colors"
           >
             <Plus size={18} />
-            Add Player
+            {L('Add Player', 'Oyuncu Ekle', 'Spieler hinzufügen', 'Ajouter un joueur', 'Agregar jugador')}
           </button>
         )}
 
@@ -345,7 +471,7 @@ const SpinBottleGame: React.FC<SpinBottleGameProps> = ({ onUseCredit, onShowAd, 
           onClick={startGame}
           className="mt-6 w-full py-4 bg-emerald-500 text-white rounded-2xl font-black shadow-lg shadow-emerald-100 hover:bg-emerald-600 transition-all active:scale-95"
         >
-          SAVE PLAYERS
+          {L('SAVE PLAYERS', 'OYUNCULARI KAYDET', 'SPIELER SPEICHERN', 'ENREGISTRER LES JOUEURS', 'GUARDAR JUGADORES')}
         </button>
       </div>
     );
@@ -360,17 +486,19 @@ const SpinBottleGame: React.FC<SpinBottleGameProps> = ({ onUseCredit, onShowAd, 
         <div className="mb-4 flex flex-col items-center">
           <div className="flex items-center gap-2 px-4 py-1.5 bg-slate-100 rounded-full mb-2">
             <Users size={15} className="text-slate-500" />
-            <span className="text-xs font-bold text-slate-600 uppercase tracking-wider">Multiplayer Mode</span>
+            <span className="text-xs font-bold text-slate-600 uppercase tracking-wider">
+              {L('Multiplayer Mode', 'Çok Oyunculu Mod', 'Mehrspielermodus', 'Mode Multijoueur', 'Modo Multijugador')}
+            </span>
           </div>
           <p className="text-sm font-medium">
             {isMyTurn ? (
               <span className="inline-flex items-center gap-2 px-6 py-2 bg-emerald-500 text-white rounded-full font-black animate-pulse shadow-lg shadow-emerald-500/20">
                 <Sparkles size={16} fill="white" />
-                {user?.name}, YOUR MOVE NOW!
+                {L(`${user?.name}, YOUR MOVE NOW!`, `${user?.name}, SIRA SENDE!`, `${user?.name}, DU BIST DRAN!`, `${user?.name}, À TOI DE JOUER !`, `¡${user?.name}, ES TU TURNO!`)}
               </span>
             ) : (
               <span className="inline-flex items-center gap-2 px-6 py-2 bg-amber-100 text-amber-700 rounded-full font-black border border-amber-200">
-                {currentTurnName}, YOU ARE NEXT!
+                {L(`${currentTurnName}, YOU ARE NEXT!`, `Sıra ${currentTurnName} oyuncusunda!`, `${currentTurnName} ist dran!`, `C'est au tour de ${currentTurnName} !`, `¡Es el turno de ${currentTurnName}!`)}
               </span>
             )}
           </p>
@@ -440,7 +568,9 @@ const SpinBottleGame: React.FC<SpinBottleGameProps> = ({ onUseCredit, onShowAd, 
           transition={{ duration: isSpinning ? 2.8 : 0, ease: [0.12, 0.88, 0.2, 1] }}
           onClick={spinBottle}
           className={`absolute inset-0 flex items-center justify-center z-10 ${
-            isMyTurn || !isMultiplayer ? 'cursor-pointer' : 'cursor-not-allowed opacity-80'
+            !isMultiplayer || (isMyTurn && (!winnerSocketId || hasPickedPrompt))
+              ? 'cursor-pointer'
+              : 'cursor-not-allowed opacity-80'
           }`}
         >
           <img
@@ -462,31 +592,62 @@ const SpinBottleGame: React.FC<SpinBottleGameProps> = ({ onUseCredit, onShowAd, 
           >
             <div className="text-3xl font-black text-slate-900 break-words px-4">{winner}</div>
             <div className="text-sm font-black text-emerald-500 uppercase tracking-widest mt-0.5">
-              Truth or Dare?
+              {L('Truth or Dare?', 'Doğruluk mu Cesaret mi?', 'Wahrheit oder Pflicht?', 'Action ou Vérité ?', '¿Verdad o Reto?')}
             </div>
 
-            {/* Interactive Truth / Dare Card Drawer */}
-            <div className="flex gap-2 justify-center mt-3">
-              <button
-                onClick={() => drawPrompt('truth')}
-                className="flex-1 py-2 px-3 rounded-xl bg-sky-50 border border-sky-200 text-sky-600 font-black text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 hover:bg-sky-100 active:scale-95 transition-all"
-              >
-                <MessageCircleHeart size={14} />
-                Truth
-              </button>
-              <button
-                onClick={() => drawPrompt('dare')}
-                className="flex-1 py-2 px-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 font-black text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 hover:bg-rose-100 active:scale-95 transition-all"
-              >
-                <Flame size={14} />
-                Dare
-              </button>
-            </div>
+            {/* Interactive Truth / Dare Card Drawer (Active ONLY for the player the bottle landed on in Multiplayer!) */}
+            {(() => {
+              const canPickPrompt = !isMultiplayer || winnerSocketId === socket?.id;
+              return (
+                <>
+                  <div className="flex gap-2 justify-center mt-3">
+                    <button
+                      type="button"
+                      disabled={!canPickPrompt}
+                      onClick={() => drawPrompt('truth')}
+                      className={`flex-1 py-2 px-3 rounded-xl border font-black text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all ${
+                        promptCard?.type === 'truth'
+                          ? 'bg-sky-500 border-sky-500 text-white shadow-md scale-105'
+                          : canPickPrompt
+                          ? 'bg-sky-50 border-sky-200 text-sky-600 hover:bg-sky-100 active:scale-95'
+                          : 'bg-slate-100 border-slate-200 text-slate-300 cursor-not-allowed'
+                      }`}
+                    >
+                      <MessageCircleHeart size={14} />
+                      {L('Truth', 'Doğruluk', 'Wahrheit', 'Vérité', 'Verdad')}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!canPickPrompt}
+                      onClick={() => drawPrompt('dare')}
+                      className={`flex-1 py-2 px-3 rounded-xl border font-black text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all ${
+                        promptCard?.type === 'dare'
+                          ? 'bg-rose-500 border-rose-500 text-white shadow-md scale-105'
+                          : canPickPrompt
+                          ? 'bg-rose-50 border-rose-200 text-rose-600 hover:bg-rose-100 active:scale-95'
+                          : 'bg-slate-100 border-slate-200 text-slate-300 cursor-not-allowed'
+                      }`}
+                    >
+                      <Flame size={14} />
+                      {L('Dare', 'Cesaret', 'Pflicht', 'Action', 'Reto')}
+                    </button>
+                  </div>
+
+                  {isMultiplayer && !promptCard && (
+                    <p className="mt-2 text-[11px] font-bold text-amber-600">
+                      {canPickPrompt
+                        ? L('Pick Truth or Dare first, then spin!', 'Önce Doğruluk veya Cesaret seç, sonra şişeyi çevir!', 'Wähle zuerst Wahrheit oder Pflicht, dann drehe!', 'Choisis Vérité ou Action, puis tourne !', '¡Elige Verdad o Reto primero y luego gira!')
+                        : L(`Waiting for ${winner} to pick Truth or Dare…`, `${winner} Doğruluk veya Cesaret seçiyor…`, `Warte auf ${winner} (Wahrheit oder Pflicht)…`, `${winner} choisit Vérité ou Action…`, `${winner} está eligiendo Verdad o Reto…`)}
+                    </p>
+                  )}
+                </>
+              );
+            })()}
 
             <AnimatePresence mode="wait">
               {promptCard && (
                 <motion.div
-                  key={promptCard.text}
+                  key={`${promptCard.type}-${promptCard.text}`}
                   initial={{ opacity: 0, y: 8, scale: 0.95 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: -6 }}
@@ -496,13 +657,18 @@ const SpinBottleGame: React.FC<SpinBottleGameProps> = ({ onUseCredit, onShowAd, 
                       : 'bg-rose-50/90 border-rose-200 text-rose-900'
                   }`}
                 >
+                  <div className="text-[10px] font-black uppercase tracking-widest mb-1 opacity-75">
+                    {promptCard.type === 'truth'
+                      ? L('TRUTH SELECTED', 'SEÇİM: DOĞRULUK', 'WAHRHEIT GEWÄHLT', 'CHOIX : VÉRITÉ', 'ELIGIÓ: VERDAD')
+                      : L('DARE SELECTED', 'SEÇİM: CESARET', 'PFLICHT GEWÄHLT', 'CHOIX : ACTION', 'ELIGIÓ: RETO')}
+                  </div>
                   {promptCard.text}
                 </motion.div>
               )}
             </AnimatePresence>
 
             <div className="mt-3 max-w-[180px] mx-auto">
-              <ShareResult gameName="Spin the Bottle" />
+              <ShareResult gameName={getGameTitle('spin-bottle')} />
             </div>
           </motion.div>
         )}
@@ -510,24 +676,26 @@ const SpinBottleGame: React.FC<SpinBottleGameProps> = ({ onUseCredit, onShowAd, 
 
       <div className="w-full space-y-2">
         <button
-          disabled={isSpinning || (isMultiplayer && !isMyTurn)}
+          disabled={isSpinning || (isMultiplayer && (!isMyTurn || (Boolean(winnerSocketId) && !hasPickedPrompt)))}
           onClick={spinBottle}
           className={`w-full py-4 rounded-3xl font-black text-xl flex items-center justify-center gap-3 shadow-xl transition-all active:scale-95 ${
-            isSpinning || (isMultiplayer && !isMyTurn)
-              ? 'bg-slate-100 text-slate-300 shadow-none'
+            isSpinning || (isMultiplayer && (!isMyTurn || (Boolean(winnerSocketId) && !hasPickedPrompt)))
+              ? 'bg-slate-100 text-slate-300 shadow-none cursor-not-allowed'
               : 'bg-emerald-500 text-white shadow-emerald-100 hover:bg-emerald-600'
           }`}
         >
           <Play fill="currentColor" />
           {isSpinning
-            ? 'SPINNING...'
+            ? L('SPINNING...', 'ÇEVRİLİYOR...', 'DREHT SICH...', 'ÇA TOURNE...', 'GIRANDO...')
             : isMultiplayer
             ? isMyTurn
-              ? 'YOUR TURN TO SPIN'
-              : `${currentTurnName?.toUpperCase()} SPIN`
+              ? winnerSocketId && !hasPickedPrompt
+                ? L('PICK TRUTH OR DARE FIRST', 'ÖNCE DOĞRULUK / CESARET SEÇ', 'ERST WAHRHEIT / PFLICHT', 'CHOISIS VÉRITÉ / ACTION', 'ELIGE VERDAD O RETO')
+                : L('YOUR TURN TO SPIN', 'ÇEVİRME SIRASI SENDE', 'DU BIST DRAN', 'À TOI DE TOURNER', 'TU TURNO DE GIRAR')
+              : L(`WAITING FOR ${currentTurnName?.toUpperCase()}`, `${currentTurnName?.toUpperCase()} BEKLENİYOR`, `WARTE AUF ${currentTurnName?.toUpperCase()}`, `EN ATTENTE DE ${currentTurnName?.toUpperCase()}`, `ESPERANDO A ${currentTurnName?.toUpperCase()}`)
             : winnerName
-            ? `${winnerName.toUpperCase()} SPIN`
-            : 'SPIN BOTTLE'}
+            ? L(`${winnerName.toUpperCase()} SPIN`, `${winnerName.toUpperCase()} ÇEVİRSİN`, `${winnerName.toUpperCase()} DREHT`, `${winnerName.toUpperCase()} TOURNE`, `${winnerName.toUpperCase()} GIRA`)
+            : L('SPIN BOTTLE', 'ŞİŞEYİ ÇEVİR', 'FLASCHE DREHEN', 'TOURNER LA BOUTEILLE', 'GIRAR BOTELLA')}
         </button>
 
         <button
@@ -540,7 +708,9 @@ const SpinBottleGame: React.FC<SpinBottleGameProps> = ({ onUseCredit, onShowAd, 
           className="w-full py-2.5 text-slate-400 font-bold text-sm flex items-center justify-center gap-2 hover:text-slate-600 transition-colors"
         >
           <RotateCcw size={16} />
-          {isMultiplayer ? 'Back to Menu' : 'Change Players'}
+          {isMultiplayer
+            ? L('Back to Menu', 'Menüye Dön', 'Zurück zum Menü', 'Retour au menu', 'Volver al menú')
+            : L('Change Players', 'Oyuncuları Değiştir', 'Spieler ändern', 'Changer de joueurs', 'Cambiar jugadores')}
         </button>
       </div>
     </div>

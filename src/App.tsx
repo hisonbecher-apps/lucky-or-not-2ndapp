@@ -16,15 +16,17 @@ import GameDetailPage from './pages/GameDetailPage';
 import SettingsPage from './pages/SettingsPage';
 import UserPage from './pages/UserPage';
 import NumberGeneratorPage from './pages/NumberGeneratorPage';
-import BannerAd from './components/BannerAd';
 import AdModal from './components/AdModal';
 import { GameId } from './types';
 import GlobalInvitations from './components/GlobalInvitations';
 import ChallengeModal from './components/ChallengeModal';
 import DailyLoginRewardModal from './components/DailyLoginRewardModal';
 import AppUpdateModal from './components/AppUpdateModal';
+import PremiumModal from './components/PremiumModal';
+import ShopModal from './components/ShopModal';
 import ToastContainer from './components/ToastContainer';
 import { adService } from './services/adService';
+import { billingService } from './services/billingService';
 import { Capacitor } from '@capacitor/core';
 import { App as CapApp } from '@capacitor/app';
 import { AppUpdate } from '@capawesome/capacitor-app-update';
@@ -34,7 +36,7 @@ type Page = 'dev-splash' | 'splash' | 'register' | 'motto' | 'games' | 'game-det
 const LAST_AD_CREDITS_KEY = 'lucky_or_not_last_ad_credits';
 
 const AppContent: React.FC = () => {
-  const { skipMotto, refreshMotto, playClick, playMusic, user, creditsSpent, incrementGamesPlayed, addCredits, canClaimDailyReward, isDailyRewardModalOpen, setDailyRewardModalOpen, showToast } = useAppContext();
+  const { skipMotto, refreshMotto, playClick, playMusic, user, creditsSpent, incrementGamesPlayed, addCredits, canClaimDailyReward, isDailyRewardModalOpen, setDailyRewardModalOpen, isPremiumActive, activatePremium, isPremiumModalOpen, setPremiumModalOpen, isShopModalOpen, setShopModalOpen, showToast } = useAppContext();
   const hasAutoPromptedDailyRewardRef = useRef(false);
   const [updatePrompt, setUpdatePrompt] = useState<{
     isOpen: boolean;
@@ -62,6 +64,22 @@ const AppContent: React.FC = () => {
 
   useEffect(() => {
     refreshMotto();
+    if (Capacitor.isNativePlatform()) {
+      // Delay native SDK init slightly so the first UI frame renders immediately without blocking startup
+      const timer = setTimeout(async () => {
+        try {
+          await adService.initialize();
+        } catch {}
+        try {
+          await billingService.loadProducts();
+          const vip = await billingService.checkActiveVip();
+          if (vip.active && vip.plan && !isPremiumActive) {
+            activatePremium(vip.plan);
+          }
+        } catch {}
+      }, 1500);
+      return () => clearTimeout(timer);
+    }
   }, []);
 
   // Open Daily Login Reward modal right after Motto (when entering Games) on first login of the day
@@ -252,6 +270,14 @@ const AppContent: React.FC = () => {
 
     const backListener = CapApp.addListener('backButton', () => {
       // 1. If a modal is open, close it
+      if (isShopModalOpen) {
+        setShopModalOpen(false);
+        return;
+      }
+      if (isPremiumModalOpen) {
+        setPremiumModalOpen(false);
+        return;
+      }
       if (isDailyRewardModalOpen) {
         setDailyRewardModalOpen(false);
         return;
@@ -279,7 +305,7 @@ const AppContent: React.FC = () => {
     return () => {
       backListener.then(l => l.remove());
     };
-  }, [currentPage, isAdOpen, isChallengeOpen, isDailyRewardModalOpen, setDailyRewardModalOpen]);
+  }, [currentPage, isAdOpen, isChallengeOpen, isDailyRewardModalOpen, setDailyRewardModalOpen, isPremiumModalOpen, setPremiumModalOpen, isShopModalOpen, setShopModalOpen]);
 
   const navigateToMotto = () => {
     playClick();
@@ -297,9 +323,9 @@ const AppContent: React.FC = () => {
   const openGame = async (id: GameId) => {
     playClick();
     
-    // Logic: Show interstitial every 10 credits spent
+    // Logic: Show interstitial every 10 credits spent (skipped for VIP)
     const creditsSinceAd = (creditsSpent || 0) - lastAdCredits;
-    const needsAd = creditsSinceAd >= 10;
+    const needsAd = !isPremiumActive && creditsSinceAd >= 10;
     
     if (needsAd) {
       const nextCreditsMark = creditsSpent || 0;
@@ -319,7 +345,7 @@ const AppContent: React.FC = () => {
 
   const handleAdComplete = () => {
     if (adRewardType === 'credits') {
-      addCredits(5);
+      addCredits(3);
     }
   };
 
@@ -329,7 +355,8 @@ const AppContent: React.FC = () => {
   };
 
   const openShop = () => {
-    showCreditAd();
+    playClick();
+    setShopModalOpen(true);
   };
 
   const closeAdModal = () => {
@@ -365,7 +392,7 @@ const AppContent: React.FC = () => {
   };
 
   return (
-    <div id="app-root" className={`h-[100vh] w-full max-w-md mx-auto bg-slate-50 overflow-hidden relative shadow-2xl font-sans text-slate-900 gpu-accelerated ${Capacitor.isNativePlatform() ? 'pb-16' : ''}`}>
+    <div id="app-root" className="h-full sm:h-[100dvh] w-full max-w-md mx-auto bg-slate-50 overflow-hidden relative shadow-2xl font-sans text-slate-900 gpu-accelerated">
       <AnimatePresence mode="popLayout" initial={false}>
         {currentPage === 'dev-splash' && (
           <motion.div
@@ -497,8 +524,6 @@ const AppContent: React.FC = () => {
         )}
       </AnimatePresence>
 
-      {currentPage !== 'dev-splash' && currentPage !== 'splash' && <BannerAd />}
-      
       <AdModal 
         isOpen={isAdOpen} 
         onClose={closeAdModal} 
@@ -514,6 +539,8 @@ const AppContent: React.FC = () => {
 
       <GlobalInvitations onAccept={handleGlobalAccept} />
       <DailyLoginRewardModal />
+      <PremiumModal />
+      <ShopModal onWatchAdForCredits={showCreditAd} />
       <AppUpdateModal
         isOpen={updatePrompt.isOpen}
         isUpdating={updatePrompt.isUpdating}

@@ -1,8 +1,32 @@
 import { getLocalDateKey } from './date';
+import { Language } from '../i18n/translations';
+import mottoTranslations from '../assets/motto_translations.json';
 
 // Automatically load all images from the mottos folder (eagerly loaded)
 const imageModules = import.meta.glob('../assets/mottos/*.{png,jpg,jpeg,gif,webp}', { eager: true });
-export const MOTTO_IMAGES = Object.values(imageModules).map((mod: any) => mod.default as string);
+
+const MOTTO_URL_TO_ID: Record<string, string> = {};
+export const MOTTO_IMAGES: string[] = Object.entries(imageModules).map(([path, mod]: [string, any]) => {
+  const url = mod.default as string;
+  const filename = path.split('/').pop() || '';
+  const id = filename.replace(/\.[^.]+$/, '');
+  MOTTO_URL_TO_ID[url] = id;
+  return url;
+});
+
+const TRANSLATIONS_MAP = mottoTranslations as Record<string, Record<Language, string>>;
+
+/**
+ * Returns the localized translation for a motto image URL when the active language is not English.
+ * Returns null for English (already printed on the image) or image-only mottos without text.
+ */
+export function getMottoTranslation(imageUrl: string | null, lang: Language): string | null {
+  if (!imageUrl || lang === 'en') return null;
+  const id = MOTTO_URL_TO_ID[imageUrl];
+  if (!id) return null;
+  const text = TRANSLATIONS_MAP[id]?.[lang]?.trim();
+  return text ? text : null;
+}
 
 const DAILY_MOTTO_DATE_KEY = 'lucky_or_not_daily_motto_date';
 const DAILY_MOTTO_IMAGE_KEY = 'lucky_or_not_daily_motto_image';
